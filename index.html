@@ -572,6 +572,24 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .rpd table.rp tr{break-inside:avoid;page-break-inside:avoid}
 .rpd-foot{display:flex;justify-content:space-between;margin-top:18px;padding-top:8px;border-top:1px solid var(--silver);font-size:8.5px;color:var(--muted)}
 .rpd-foot span:first-child{font:700 8px var(--display);letter-spacing:.18em;color:var(--carbon)}
+/* Setup, Starting Balances: three numbered steps; the opening balances form; the QuickBooks preview */
+.sb-step{display:flex;gap:22px;align-items:flex-start}
+.sb-n{flex:0 0 auto;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:800 20px var(--display);background:var(--blue);color:#fff}
+.sb-n.done{background:var(--green7)}.sb-n.wait{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 2px var(--silver)}
+.sb-main{flex:1;min-width:0}.sb-main h2{margin:6px 0 8px}.sb-lead{font-size:17px;margin:0 0 6px}
+.sb-tbl{table-layout:fixed}.sb-tbl th{white-space:normal}.sb-sub{display:block!important;margin:2px 0 0!important}.qb-tbl td.nw{white-space:nowrap}.sb-tbl td:last-child{text-align:right}.sb-tbl td:last-child .btn{white-space:nowrap}
+.sb-tie{display:flex;align-items:flex-start;gap:8px;margin:3px 0;font-size:14px;line-height:1.35}.sb-tie .pill{flex:0 0 auto}
+.sb-tie.off span:last-child{color:#B3261E;font-weight:600}
+.pill.p-ties{background:var(--green7);color:#fff}.pill.p-off{background:#B3261E;color:#fff}
+.ob-wrap{max-height:52vh;overflow:auto}.ob-tbl input[type=number]{width:150px;text-align:right}
+.ob-tbl td{padding:6px 12px;vertical-align:middle}.ob-tbl tr.ob-sec th{background:var(--sky);color:var(--blue);text-align:left;font:800 12px var(--display);letter-spacing:.08em;text-transform:uppercase;position:static}
+.ob-tbl select.ob-tag{margin-top:6px;max-width:280px}.ob-usd{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:13px;color:var(--muted)}.ob-usd input{width:120px}
+.ob-tbl tr.ob-more td:first-child{padding-left:28px}
+.ob-tot{display:flex;flex-wrap:wrap;gap:28px;justify-content:flex-end;margin-top:14px;font-size:16px}.ob-tot .ok{color:var(--green7);font-weight:700}.ob-tot .off{color:#B3261E}
+.qb-wrap{max-height:46vh;overflow:auto;margin-top:6px}.qb-tbl td{padding:7px 12px}.qb-tbl tr.qb-skip td{color:var(--muted)}
+.qb-new{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--sky);color:var(--blue);font:700 11.5px var(--display);vertical-align:1px}
+.qb-sum{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-size:15.5px}
+#qb-paste{width:100%;font:13px ui-monospace,Menlo,monospace}
 /* Books Health */
 .hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;margin-top:16px;align-items:start}
 .hc{padding:20px 22px;margin:0;border-top:4px solid var(--silver)}
@@ -808,6 +826,7 @@ html.dark table.rp td:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ck
 html.dark table.rp tbody tr:nth-child(even) td:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#232323}
 html.dark table.rp tr.rp-grand td:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#232323!important}
 html.dark table.rp tr.rp-note td:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#3a2323!important}
+html.dark .sb-n.wait:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#232323}
 html.dark .qhelp:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#232323}
 html.dark #tipbox:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#1c1c1c}
 html.dark #guide-drawer:not(.vc *):not(.vc):not(.rpd *):not(#print-area *):not(.ckf *){background:#232323}
@@ -927,11 +946,11 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.58';
+const APP_VERSION = '3.59';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
-const API_NEEDED = 20;
+const API_NEEDED = 21;
 const IDLE_MS = 3 * 60 * 60 * 1000;
 const SESSION_KEY = 'accounting-hub-session';
 const COMPANY = 'Acacia Home Builders Corporation';
@@ -1175,7 +1194,10 @@ const dateWarn = (d, what) => {
   return d > iso(t) ? `The ${what} is in the future. Check the date.` : d < back ? `The ${what} is more than 60 days ago. Check the month.` : '';
 };
 const defaultDate = () => YEAR === THIS_YEAR() ? todayIso() : YEAR < THIS_YEAR() ? `${YEAR}-12-31` : `${YEAR}-01-01`;
-const fromNote = x => x.foreign ? `From the ${x.from} books` : x.from ? `Carried from ${x.from}` : '';
+const QB_FROM = 'QuickBooks';
+const fromNote = x => x.foreign ? `From the ${x.from} books` : x.from === QB_FROM ? 'Brought in from QuickBooks' : x.from ? `Carried from ${x.from}` : '';
+/* What a document brought in from QuickBooks says at the top of its view. */
+const qbLead = then => `<p class="lead">Brought in from QuickBooks: still open on ${fdate(D.switchOpening.date)}, when the hub took over. Its entry is in the opening balances. ${then}</p>`;
 
 /* ---------- Session and roles ---------- */
 let SESSION = null;      // { token, user: { username, name, role, perms }, last, year }
@@ -2373,11 +2395,11 @@ const NAV = [
   { group: 'Books', items: [{ id: 'gj', label: 'General Journal' }, { id: 'journal', label: 'All Entries' }, { id: 'summary', label: 'Monthly Summary' }, { id: 'budgets', label: 'Budgets', needAny: ['reports.view', 'budgets.edit'] }, { id: 'assets', label: 'Fixed Assets' }, { id: 'reports', label: 'Financial Reports', need: 'reports.view' }] },
   { group: 'Help and Checks', items: [{ id: 'help', label: 'How to Use the Hub' }, { id: 'health', label: 'Books Health' }, { id: 'log', label: 'Change Log' }] },
   // one Setup item in the sidebar; its tabs are pages of their own (under: 'setup'), with their own permissions
-  { group: 'Setup', bare: true, items: [{ id: 'setup', label: 'Setup', kids: ['contacts', 'users', 'accounts', 'departments', 'company'] },
+  { group: 'Setup', bare: true, items: [{ id: 'setup', label: 'Setup', kids: ['contacts', 'users', 'accounts', 'departments', 'company', 'starting'] },
     { id: 'contacts', label: 'Contacts', under: 'setup' }, { id: 'users', label: 'Users and Roles', need: 'users.manage', under: 'setup' }, { id: 'accounts', label: 'Chart of Accounts', under: 'setup' },
-    { id: 'departments', label: 'Departments', needAny: ['reports.view', 'budgets.edit'], under: 'setup' }, { id: 'company', label: 'Company and Printing', under: 'setup' }] }
+    { id: 'departments', label: 'Departments', needAny: ['reports.view', 'budgets.edit'], under: 'setup' }, { id: 'company', label: 'Company and Printing', under: 'setup' }, { id: 'starting', label: 'Starting Balances', admin: true, under: 'setup' }] }
 ];
-const allowed = n => n.kids ? n.kids.some(k => allowed(NAV.flatMap(g => g.items).find(i => i.id === k))) : !n.soon && (!n.need || can(n.need)) && (!n.needAny || n.needAny.some(p => can(p)));
+const allowed = n => n.kids ? n.kids.some(k => allowed(NAV.flatMap(g => g.items).find(i => i.id === k))) : !n.soon && (!n.admin || isAdmin()) && (!n.need || can(n.need)) && (!n.needAny || n.needAny.some(p => can(p)));
 const groupOf = id => (NAV.find(g => g.items.some(i => i.id === id)) || {}).group || '';
 const labelOf = id => NAV.flatMap(g => g.items).find(i => i.id === id).label;
 /* Screens before the books: sign-in, loading, setup, problems in the sheet. */
@@ -3206,8 +3228,8 @@ function checkLayoutReset() { const D0 = CHECK_DEFAULT, set = (id, v) => { const
 function viewVoucher(id) {
   const v = voucher(id);
   if (v.from) {
-    openModal(`Check ${esc(v.checkNo)}`, `<p class="lead">${esc(fromNote(v))}. Its voucher, lines and entry are in the ${v.from} books; switch the year at the top of the sidebar to see or print it.</p>
-      <div class="preview-wrap"><div class="dv">${dvHero({ eye: `Check ${esc(v.checkNo)} · ${esc(fdate(v.checkDate))}`, title: v.payeeName, meta: `CV no. <b>${esc(v.cv)}</b> · carried in from ${v.from}`, label: 'Amount', amount: peso(v.checkAmount) })}
+    openModal(`Check ${esc(v.checkNo)}`, `${v.from === QB_FROM ? qbLead('Mark it cleared once it shows on the bank statement.') : `<p class="lead">${esc(fromNote(v))}. Its voucher, lines and entry are in the ${v.from} books; switch the year at the top of the sidebar to see or print it.</p>`}
+      <div class="preview-wrap"><div class="dv">${dvHero({ eye: `Check ${esc(v.checkNo)} · ${esc(fdate(v.checkDate))}`, title: v.payeeName, meta: `CV no. <b>${esc(v.cv)}</b> · ${v.from === QB_FROM ? 'brought in from QuickBooks' : `carried in from ${v.from}`}`, label: 'Amount', amount: peso(v.checkAmount) })}
         <dl class="dv-grid"><dt>Status</dt><dd>${pill(vStatus(v))}</dd><dt>Cleared on</dt><dd>${v.clearedOn ? fdate(v.clearedOn) : '—'}</dd><dt class="dv-wide-l">Particulars</dt><dd class="dv-wide">${esc(v.particulars)}</dd></dl></div></div>`, null, '', { size: 'mid' });
     return;
   }
@@ -3290,7 +3312,7 @@ function viewBill(id) {
     !open && live(b) && own(b) && !memo && !b.from && canBooks('bills.edit') && `<button class="btn ghost" data-act="due-bill" data-id="${id}">Change due date</button>`].filter(Boolean).join('');
   const goods = (b.lines || []).filter(l => l.barcode || l.pcs);
   const lines = b.entry || [], dr = sum(lines.map(e => e.dr)), cr = sum(lines.map(e => e.cr));
-  const body = `${b.status === 'void' ? `<p class="lead">Voided ${fdate(b.voidedOn)}: ${esc(b.voidReason)}</p>` : ''}${b.from ? `<p class="lead">${esc(fromNote(b))}. ${peso(b.paidBefore || 0)} was paid on it before ${YEAR}. Its lines and entry are in the ${b.from} books. It can be paid here, but not changed.</p>` : live(b) && isLocked(b.date) ? '<p class="lead">In a locked month. It can still be paid, or voided on an open date, but not changed.</p>' : ''}
+  const body = `${b.status === 'void' ? `<p class="lead">Voided ${fdate(b.voidedOn)}: ${esc(b.voidReason)}</p>` : ''}${b.from === QB_FROM ? qbLead(`It can be ${memo ? 'used' : 'paid'} here, but not changed.`) : b.from ? `<p class="lead">${esc(fromNote(b))}. ${peso(b.paidBefore || 0)} was paid on it before ${YEAR}. Its lines and entry are in the ${b.from} books. It can be paid here, but not changed.</p>` : live(b) && isLocked(b.date) ? '<p class="lead">In a locked month. It can still be paid, or voided on an open date, but not changed.</p>' : ''}
     <div class="preview-wrap"><div class="dv">${b.status === 'void' ? '<div class="dv-stamp">Void</div>' : ''}
       ${dvHero({ eye: `${memo ? 'Debit memo' : 'Supplier bill'} · ${esc(fdate(b.date))}`, title: b.payeeName, meta: `${memo ? 'Memo' : 'Invoice'} no. <b>${esc(b.ref)}</b>${b.tin ? ` · TIN ${esc(b.tin)}` : ''}`, label: memo ? 'Credit' : 'Payable', amount: amt(b.payable, b.currency) })}
       <dl class="dv-grid"><dt class="dv-wide-l">Particulars</dt><dd class="dv-wide">${esc(b.particulars)}</dd></dl>
@@ -3410,7 +3432,7 @@ function reconList() {
 const prevDay = d => { const x = parseD(d); x.setDate(x.getDate() - 1); return iso(x); };
 function regPer(bank) {
   const ms = yearMonths(); if (S.rm === 'year' || ms.includes(S.rm)) return S.rm;
-  const lr = lastRecon(bank), next = lr ? nextDay(lr.date).slice(0, 7) : '';
+  const lr = lastRecon(bank), sw = D.switchOpening.date && D.switchOpening.date.slice(0, 4) === String(YEAR) ? D.switchOpening.date.slice(0, 7) : '', next = lr ? nextDay(lr.date).slice(0, 7) : sw;
   return ms.includes(next) ? next : ms[0];
 }
 function regStatus(d, bank) {
@@ -3579,7 +3601,7 @@ function regXlsx(bank) {
 function reconForm(bank) {
   const last = lastRecon(bank), cur = bankCur(bank), ticked = new Set();
   const lastEom = (() => { const t = TODAY(); const d = new Date(t.getFullYear(), t.getMonth(), 0); return iso(d); })();
-  const firstDate = last ? nextDay(last.date) : `${YEAR}-01-01`;
+  const firstDate = last ? nextDay(last.date) : D.switchOpening.date && D.switchOpening.date.slice(0, 4) === String(YEAR) ? D.switchOpening.date : `${YEAR}-01-01`;
   const startDate = [lastEom, firstDate].sort().pop() > `${YEAR}-12-31` ? `${YEAR}-12-31` : [lastEom, firstDate].sort().pop();
   const body = `<div class="vform"><div class="section"><div class="fields">
       ${F('br-acct', 'Account', `<input id="br-acct" value="${esc(acctLabel(acct(bank)))}" disabled>`, 'span2')}
@@ -4780,7 +4802,7 @@ const TABLES = [
   { name: 'Bills', key: 'Bill ID', yearly: true, optional: true, subtitle: 'One row per supplier bill. What’s been paid on each is on the Bill payments tab.',
     cols: [['Bill ID', 's', 12], ['Invoice no.', 's', 16], ['Invoice date', 'd', 13], ['Due date', 'd', 13, 'optional'], ['Payee ID', 's', 10], ['Payee', 's', 30], ['TIN', 's', 17], ['Particulars', 's', 40],
       ['Includes VAT', 's', 9], ['Invoice total', 'n', 15], ['Input VAT', 'n', 13], ['VAT typed in', 's', 9], ['ATC', 's', 8], ['EWT withheld', 'n', 13], ['EWT typed in', 's', 9], ['Amount payable', 'n', 15],
-      ['Payables account ID', 's', 12], ['Status', 's', 12], ['Carried from', 'i', 10], ['Paid before', 'n', 15], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30], ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server'],
+      ['Payables account ID', 's', 12], ['Status', 's', 12], ['Carried from', 's', 10], ['Paid before', 'n', 15], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30], ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server'],
       ['Currency', 's', 9, 'optional'], ['Rate', 's', 10, 'optional'], ['Type', 's', 12, 'optional'], ['Applies to Bill ID', 's', 12, 'optional'], ['Import VAT', 'n', 13, 'derived'], ['Import entry no.', 's', 18, 'optional'], ['EWT base', 'n', 15, 'derived'], ['Over budget', 's', 44, 'optional'], ['Repeats', 's', 10, 'optional']],
     rows: () => D.bills.filter(b => !b.foreign).sort(byDateRef).map(b => [b.id, b.ref, b.date, b.dueDate || null, b.payeeId, b.payeeName, b.tin || null, b.particulars,
       yn(b.vatable), vGross(b), b.vat, yn(b.vatManual), b.atc || null, b.atc ? b.ewt : null, yn(b.ewtManual), b.payable,
@@ -4792,7 +4814,7 @@ const TABLES = [
   { name: 'Vouchers', key: 'Voucher ID', yearly: true, optional: true, subtitle: 'One row per check voucher or payment by transfer (Method). Status and Cleared on are what Check Monitoring shows. For a transfer, Check no. holds the bank’s reference and Check date the day it was sent.',
     cols: [['Voucher ID', 's', 12], ['CV no.', 's', 15], ['Voucher date', 'd', 13], ['Check no.', 's', 16], ['Check date', 'd', 13], ['Payee ID', 's', 10], ['Payee', 's', 30], ['TIN', 's', 17], ['Particulars', 's', 40],
       ['Includes VAT', 's', 9], ['Invoice total', 'n', 15], ['Input VAT', 'n', 13], ['VAT typed in', 's', 9], ['ATC', 's', 8], ['EWT withheld', 'n', 13], ['EWT typed in', 's', 9], ['Bills paid', 'n', 15, 'derived'], ['Check amount', 'n', 15],
-      ['Status', 's', 12], ['Cleared on', 'd', 13], ['Carried from', 'i', 10], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30], ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server'],
+      ['Status', 's', 12], ['Cleared on', 'd', 13], ['Carried from', 's', 10], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30], ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server'],
       ['Method', 's', 10, 'optional'], ['Bank account ID', 's', 12, 'optional'], ['Currency', 's', 9, 'optional'], ['Rate', 's', 10, 'optional'], ['Bank charges', 'n', 13, 'optional'], ['Import VAT', 'n', 13, 'derived'], ['Import entry no.', 's', 18, 'optional'], ['EWT base', 'n', 15, 'derived'], ['Over budget', 's', 44, 'optional'], ['Approved by', 's', 22, 'server'], ['Approved on', 't', 24, 'server'], ['Check printed on', 't', 24, 'server'], ['Check printed by', 's', 22, 'server']],
     rows: () => D.vouchers.filter(v => !v.foreign).sort(byDateCv).map(v => [v.id, v.cv, v.date, v.checkNo || null, v.checkDate, v.payeeId, v.payeeName, v.tin || null, v.particulars,
       yn(v.vatable), vGross(v), v.vat, yn(v.vatManual), v.atc || null, v.atc ? v.ewt : null, yn(v.ewtManual), sum((v.bills || []).map(p => p.amount)), v.checkAmount,
@@ -4807,7 +4829,7 @@ const TABLES = [
   { name: 'Sales invoices', key: 'Invoice ID', yearly: true, optional: true, subtitle: 'One row per sales invoice, as issued from the booklet or the sales system, and per credit memo (Type). What customers paid on each is on the Invoice collections tab.',
     cols: [['Invoice ID', 's', 12], ['Type', 's', 12], ['Invoice no.', 's', 16], ['Invoice date', 'd', 13], ['Due date', 'd', 13], ['Customer ID', 's', 10], ['Customer', 's', 30], ['TIN', 's', 17], ['Particulars', 's', 40],
       ['Includes VAT', 's', 9], ['Invoice total', 'n', 15], ['Output VAT', 'n', 13], ['VAT typed in', 's', 9], ['Amount receivable', 'n', 15], ['Receivable account ID', 's', 12], ['Applies to Invoice ID', 's', 12],
-      ['Status', 's', 10], ['Carried from', 'i', 10], ['Received before', 'n', 15], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30],
+      ['Status', 's', 10], ['Carried from', 's', 10], ['Received before', 'n', 15], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30],
       ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server'], ['Deductions', 'n', 15, 'derived'], ['CWT withheld', 'n', 14, 'optional']],
     rows: () => (D.invoices || []).filter(i => !i.foreign).sort(byDateRef).map(i => [i.id, isMemo(i) ? 'Credit memo' : 'Invoice', i.ref, i.date, i.dueDate || null, i.customerId, i.customerName, i.tin || null, i.particulars,
       yn(i.vatable), vGross(i), i.vat, yn(i.vatManual), i.receivable, i.arAccount, i.appliesTo || null,
@@ -4819,7 +4841,7 @@ const TABLES = [
   { name: 'Collections', key: 'Collection ID', yearly: true, optional: true, subtitle: 'One row per payment received from a customer. Checks and cash go to Undeposited Funds until a deposit; a transfer goes straight to the bank.',
     cols: [['Collection ID', 's', 12], ['CR no.', 's', 15], ['Date received', 'd', 13], ['Customer ID', 's', 10], ['Customer', 's', 30], ['Method', 's', 10], ['Reference no.', 's', 18], ['Customer bank', 's', 18], ['Particulars', 's', 40],
       ['Invoices settled', 'n', 15, 'derived'], ['Withheld (CWT)', 'n', 14], ['Deductions', 'n', 13, 'derived'], ['Amount received', 'n', 15], ['Received into account ID', 's', 12],
-      ['Status', 's', 10], ['Carried from', 'i', 10], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30],
+      ['Status', 's', 10], ['Carried from', 's', 10], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30],
       ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server']],
     rows: () => (D.collections || []).filter(c => !c.foreign).sort((a, b) => a.date.localeCompare(b.date) || a.cr.localeCompare(b.cr)).map(c => [c.id, c.cr, c.date, c.customerId, c.customerName, c.method, c.refNo || null, c.custBank || null, c.particulars,
       sum((c.invoices || []).map(p => (isMemo(invoiceOf(p.invoiceId) || {}) ? -1 : 1) * p.amount)), c.cwt || null, sum((c.deductions || []).map(l => l.amount)), c.amount, c.into,
@@ -5048,7 +5070,10 @@ function dataFromTables(sheets, ctx = {}) {
   };
   const STATUS = { Outstanding: 'active', Cleared: 'active', Sent: 'active', Active: 'active', Void: 'void' };
   // a carried row came in when the year before was closed; anything else must be dated in this year
-  const carriedFrom = o => { const f = o['Carried from']; if (f == null) return 0; if (f !== year - 1) E(o, `Carried from must be ${year - 1}, the year before these books.`); return f; };
+  // or it was still open in QuickBooks on the day the opening balances are as of, in that year's books
+  const carriedFrom = o => { const f = o['Carried from']; if (f == null) return 0;
+    if (f === QB_FROM) { const on = String((T.Settings.find(x => x.Setting === 'Opening balances as of') || {}).Value || ''); if (on.slice(0, 4) !== String(year)) E(o, `Carried from QuickBooks is only for the ${on ? on.slice(0, 4) : 'opening balances'} books, the year of the opening balances.`); return QB_FROM; }
+    if (Number(f) !== year - 1) E(o, `Carried from must be ${year - 1}, the year before these books, or QuickBooks.`); return Number(f); };
   const inThisYear = (o, h) => { if (o[h] && o[h].slice(0, 4) !== String(year)) E(o, `${h} ${o[h]} is in ${o[h].slice(0, 4)}, so this row belongs in that year’s tabs, not ${year}’s.`); };
   const toLines = rs => rs.map(l => { const tag = readTag(l, l['Account ID']); return { acct: l['Account ID'], memo: l.Memo || '', dr: l.Debit || 0, cr: l.Credit || 0, dept: readDept(l), ...(l['USD amount'] ? { usd: l['USD amount'] } : {}), ...(tag ? { tag } : {}) }; });
   const sig = ls => ls.map(l => `${l.acct}|${round2(l.dr || 0)}|${round2(l.cr || 0)}|${l.usd ? round2(l.usd) : ''}|${String(l.dept || '').toLowerCase()}|${l.tag || ''}`).sort().join(',');
@@ -5780,7 +5805,7 @@ function viewInvoice(id) {
   const open = live(i) && own(i) && !isLocked(i.date);
   const extra = [own(i) && `<button class="btn link" data-act="history" data-id="${id}">History</button>`, live(i) && own(i) && canVoid() && !by.length && canBooks('sales.void') && `<button class="btn ghost" data-act="void-invoice" data-id="${id}">Void</button>`,
     open && canBooks('sales.edit') && `<button class="btn" data-act="edit-invoice" data-id="${id}">Edit</button>`].filter(Boolean).join('');
-  openModal(`${memo ? 'Credit Memo' : 'Sales Invoice'} ${esc(i.ref)}`, `${i.status === 'void' ? `<p class="lead">Voided ${fdate(i.voidedOn)}: ${esc(i.voidReason)}</p>` : ''}${i.from ? `<p class="lead">${esc(fromNote(i))}. ${peso(i.paidBefore || 0)} was ${memo ? 'used' : 'collected'} on it before ${YEAR}. Its lines and entry are in the ${i.from} books.</p>` : live(i) && isLocked(i.date) ? '<p class="lead">In a locked month. It can still be collected, or voided on an open date, but not changed.</p>' : ''}
+  openModal(`${memo ? 'Credit Memo' : 'Sales Invoice'} ${esc(i.ref)}`, `${i.status === 'void' ? `<p class="lead">Voided ${fdate(i.voidedOn)}: ${esc(i.voidReason)}</p>` : ''}${i.from === QB_FROM ? qbLead(`It can be ${memo ? 'used' : 'collected'} here, but not changed.`) : i.from ? `<p class="lead">${esc(fromNote(i))}. ${peso(i.paidBefore || 0)} was ${memo ? 'used' : 'collected'} on it before ${YEAR}. Its lines and entry are in the ${i.from} books.</p>` : live(i) && isLocked(i.date) ? '<p class="lead">In a locked month. It can still be collected, or voided on an open date, but not changed.</p>' : ''}
     <div class="preview-wrap"><div class="dv">${i.status === 'void' ? '<div class="dv-stamp">Void</div>' : ''}
       ${dvHero({ eye: `${memo ? 'Credit memo' : 'Sales invoice'} · ${esc(fdate(i.date))}`, title: i.customerName, meta: `${memo ? 'Memo' : 'Invoice'} no. <b>${esc(i.ref)}</b>${i.tin ? ` · TIN ${esc(i.tin)}` : ''}`, label: memo ? 'Credit' : 'Receivable', amount: peso(i.receivable) })}
       <dl class="dv-grid"><dt class="dv-wide-l">Particulars</dt><dd class="dv-wide">${esc(i.particulars)}</dd></dl>
@@ -5975,7 +6000,7 @@ function viewCollection(id) {
   const open = own(c) && live(c) && !isLocked(c.date) && !dep;
   const extra = [own(c) && `<button class="btn link" data-act="history" data-id="${id}">History</button>`, own(c) && live(c) && !dep && canVoid() && canBooks('collections.void') && `<button class="btn ghost" data-act="void-collection" data-id="${id}">Void</button>`,
     open && canBooks('collections.edit') && `<button class="btn" data-act="edit-collection" data-id="${id}">Edit</button>`].filter(Boolean).join('');
-  openModal(`Collection ${esc(c.cr)}`, `${c.status === 'void' ? `<p class="lead">Voided ${fdate(c.voidedOn)}: ${esc(c.voidReason)}</p>` : dep ? `<p class="lead">Deposited on ${fdate(dep.date)} (${esc(dep.no)}). To change or void it, void that deposit first. A bounced check: void the deposit, deposit the rest again, then void this.</p>` : ''}${c.from ? `<p class="lead">${esc(fromNote(c))}. Its invoices and entry are in the ${c.from} books; it’s here to be deposited.</p>` : ''}
+  openModal(`Collection ${esc(c.cr)}`, `${c.status === 'void' ? `<p class="lead">Voided ${fdate(c.voidedOn)}: ${esc(c.voidReason)}</p>` : dep ? `<p class="lead">Deposited on ${fdate(dep.date)} (${esc(dep.no)}). To change or void it, void that deposit first. A bounced check: void the deposit, deposit the rest again, then void this.</p>` : ''}${c.from === QB_FROM ? qbLead('It’s here to be deposited.') : c.from ? `<p class="lead">${esc(fromNote(c))}. Its invoices and entry are in the ${c.from} books; it’s here to be deposited.</p>` : ''}
     <div class="preview-wrap"><div class="dv">${c.status === 'void' ? '<div class="dv-stamp">Void</div>' : ''}
       ${dvHero({ eye: `Collection · ${esc(fdate(c.date))}`, title: c.customerName, meta: `CR no. <b>${esc(c.cr)}</b> · ${esc(c.method)}${c.refNo ? ` ${esc(c.refNo)}` : ''}${c.custBank ? `, ${esc(c.custBank)}` : ''}`, label: 'Received', amount: peso(c.amount) })}
       <dl class="dv-grid"><dt class="dv-wide-l">Into</dt><dd class="dv-wide">${esc(acctName(c.into))}</dd><dt class="dv-wide-l">Particulars</dt><dd class="dv-wide">${esc(c.particulars)}</dd></dl>
@@ -7318,7 +7343,7 @@ function healthChecks(asOf) {
   recBanks().forEach(a => {
     const r = lastRecon(a.id), stale = (D.recons || []).filter(x => x.bank === a.id && !near(bookBal(a.id, x.date), x.book)), used = journal().some(d => d.date <= asOf && d.lines.some(l => l.acct === a.id));
     if (!used && !r) return;
-    const st = stale.length ? 'off' : (!r || r.date < lastEnded) && lastEnded >= `${YEAR}-01-01` ? 'todo' : 'ok';
+    const st = stale.length ? 'off' : (!r || r.date < lastEnded) && lastEnded >= (switchYear ? D.switchOpening.date : `${YEAR}-01-01`) ? 'todo' : 'ok';
     out.push({ key: 'rec-' + a.id, title: `${acctName(a.id)} is reconciled`, state: st, page: 'recon', go: ['view-bank', a.id, 'Open its register'],
       text: stale.length ? `The books changed for a statement already reconciled: ${stale.map(x => fdate(x.date)).join(', ')}. Something dated on or before it was added, edited or voided. Open the register for that month to find the change; Undo and Reconcile are there too.`
         : r ? `Reconciled through ${fdate(r.date)}.${st === 'todo' ? ` The ${fdate(lastEnded)} statement is next: open the register, record any interest or bank charge on the passbook, then Reconcile.` : ''}` : 'Not reconciled yet. Start with the first statement of the year: open the register, record any interest or bank charge on the passbook, then Reconcile.' });
@@ -7663,6 +7688,27 @@ const GUIDE = {
     when: 'Once, and when a signatory changes.',
     steps: [['Details and signatories', 'Name, TIN, address; Prepared by, Checked by, Approved by.'], ['Check Printing', 'Where the date, payee, amount and words land on the bank’s checks, in mm from the top-left corner (8 × 3 in, MM-DD-YYYY boxes). It starts from Metrobank’s layout. Print a test on plain paper, hold it over a real check against the light, move what’s off, and Save.'], ['Books for the Accounting Firm', 'Rebuild the reports, then download the Google Sheet as Excel.'], ['Daily Backup', 'When the last copy was made; Back up now before anything risky.']],
     book: null, shows: ['On every printed voucher.'], watch: ['The address and TIN print exactly as typed.']
+  },
+  starting: { who: 'setup',
+    what: 'Where the books start when the hub takes over from QuickBooks. The opening balances are each account’s balance on that day. Then the bills, invoices, checks and receipts QuickBooks still had open come in, so they can be paid, collected, cleared and deposited here. Admins only.',
+    when: 'Once, when the hub takes over: for the September 2026 test run, and again for the go-live on January 1, 2027.',
+    steps: [
+      ['Clear the test entries (the Sheet’s owner)', 'In the Google Sheet: Accounting Hub menu, Clear the entries, keep the lists, and type CLEAR. Every entry, contact, shipment, fixed asset, budget and the opening balances go. The chart of accounts, departments, bank details, company and printing settings, check layouts, users and roles stay. A copy of the books as they were is saved to Drive first. Then open the hub and press ⌘⌥R'],
+      ['Get the reports from QuickBooks', 'All as of the last day before the hub takes over (August 31, 2026 for the test), saved as Excel: the Balance Sheet or Trial Balance, Unpaid Bills Detail, Open Invoices, each bank account’s uncleared checks, what’s still in Undeposited Funds, each employee’s cash advance, the petty cash count, and the fixed asset list with each asset’s cost and depreciation to date'],
+      ['Check Setup', 'Chart of Accounts: every bank account QuickBooks has, each with its code (Add account for a missing one), and the petty cash fund account. Company and Printing: name, TIN, signatories. Departments. Users and Roles: tick Financial Reports on the Approver role'],
+      ['Add what the balances are split by', 'Contacts: each employee holding a cash advance or a petty cash fund (role Employee). Suppliers and customers come in with the open items, and the rest as they’re entered. Petty Cash: each fund’s custodian and amount (Edit fund). Shipments: each one still in transit that day. Fixed Assets: each asset with its cost, life, and Depreciated before the hub (its accumulated depreciation that day)'],
+      ['Turn QuickBooks’ accounts into the new codes', 'QuickBooks still has the old accounts. The chart of accounts file says which old account each new one comes from. Where several old accounts land on one new one, add them together'],
+      ['Enter the opening balances', 'Setup, Starting Balances, Enter the opening balances. The date is the first day the hub keeps (September 1, 2026). Type each balance sheet account’s balance in Debit or Credit. A dollar bank account also takes its US$. Goods in transit is split by shipment and advances by employee (+ Shipment, + Employee for more lines). Retained Earnings takes earlier years’ profit plus this year’s up to the day before, which QuickBooks shows as Retained Earnings and Net Income. It saves only when debits equal credits'],
+      ['Bring in what QuickBooks still had open', 'On the same page, Bring in for each list: Unpaid bills, Unpaid invoices, Checks not cleared (choose the bank; one bank at a time), and Not yet deposited. Choose the Excel file, or copy the rows in Excel and paste them. The hub finds the columns by their headings, skips the Total rows, and lists every row with its date, number and amount. Check the dates read the right way round (Month first or Day first), and untick anything that shouldn’t come in. Each list is checked against its account’s opening balance: Ties means it agrees'],
+      ['Check Books Health', 'As of the opening day. Every card should be green. A red payables, receivables or undeposited card means the open items and the opening balance differ, and it says by how much'],
+      ['Enter the month', 'From the opening day on, in date order: bills; checks and transfers (paying the bills brought in too); sales invoices; collections; deposits; petty cash; advances and liquidations; journal entries; shipments received; the month-end stock count; depreciation. Then reconcile each bank account. The checks brought in are on it, to tick when they show on the statement'],
+      ['Compare with QuickBooks', 'Financial Reports for the month against QuickBooks’ for the same month, account by account through the new codes. Write down every difference: something the hub is missing, or a different way of booking it']
+    ],
+    book: { say: 'On August 31, QuickBooks shows ₱1,200,000 in Metrobank, ₱10,000 of petty cash, ₱800,000 of stock, ₱450,000 owed to suppliers, ₱1,000,000 of capital, and ₱560,000 of profit kept (earlier years’ and this year’s so far). The opening balances, as of September 1:',
+      rows: [['111-010 · Cash in Bank - Metrobank', 1200000, 0], ['110-020 · Petty Cash Fund', 10000, 0], ['130-010 · Inventories', 800000, 0], ['210-010 · Accounts Payable - Trade', 0, 450000], ['310-010 · Capital Stock', 0, 1000000], ['330-010 · Retained Earnings', 0, 560000]],
+      note: 'One entry, dated September 1, called Opening balance. The ₱450,000 is then brought in as the unpaid bills that make it up, with no entry of their own, so paying one takes it off Accounts Payable once.' },
+    shows: ['The opening balances are one entry, Opening balance, dated the opening day: in All Entries, the bank registers and every report.', 'Open items show on their own pages, marked Brought in from QuickBooks.'],
+    watch: ['Nothing dated before the opening day can be entered. It’s already in the opening balances.', 'Open items have no entry of their own. They can be paid, collected, cleared or deposited, but not edited or voided. If a list came in wrong, clear the entries and start again.', 'Income and expense accounts have no opening balance, so the hub’s income statement for the first month is that month alone.', 'Bills in dollars come in as pesos, at QuickBooks’ open balance.', 'QuickBooks booked import costs straight to cost of sales. The hub keeps them in goods in transit until the shipment is received, and takes cost of sales from the stock count. Cost of sales and inventory differ from QuickBooks while a shipment is in transit.']
   },
   users: { who: 'setup',
     what: 'Who can sign in, and what each person can do. Each person has one role; each role is a set of permissions.',
@@ -8016,14 +8062,344 @@ function moveBudgetForm() {
   }, 'Move');
 }
 /* Departments are added and hidden, never renamed or deleted, so every line charged to one keeps its name. */
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return iso(d); };
+/* ---------- Setup: Starting Balances (Admins) ----------
+   Where the books start when the hub takes over from QuickBooks: each balance sheet account's balance on the day
+   (the opening balances, as of the first day the hub keeps), then the documents QuickBooks still had open that day,
+   brought in so they can be paid, collected, cleared and deposited here. Their entries are in the opening
+   balances, so they come in with no entry of their own ("Carried from" QuickBooks), like a year close's carried
+   documents. Each kind is checked against its account's opening balance before it's saved. */
+const QB_KINDS = {
+  bills: { label: 'Unpaid bills', title: 'Unpaid Bills', what: 'bills and vendor credits still unpaid', page: 'bills',
+    report: 'QuickBooks’ <b>Unpaid Bills Detail</b> report (Vendors &amp; Payables)', one: 'bill' },
+  invoices: { label: 'Unpaid invoices', title: 'Unpaid Invoices', what: 'invoices and credit memos still open', page: 'invoices',
+    report: 'QuickBooks’ <b>Open Invoices</b> report (Customers &amp; Receivables)', one: 'invoice' },
+  checks: { label: 'Checks not cleared', title: 'Checks Not Cleared', what: 'checks written that the bank hadn’t paid', page: 'checks',
+    report: 'the bank account’s uncleared checks: the <b>Reconciliation Detail</b> report’s “Uncleared transactions”, or the register with only uncleared items', one: 'check' },
+  undeposited: { label: 'Not yet deposited', title: 'Receipts Not Yet Deposited', what: 'checks and cash received but not deposited', page: 'collections',
+    report: 'what’s still in <b>Undeposited Funds</b>: the Make Deposits list, or a Transaction Detail report of Undeposited Funds with only items not deposited', one: 'receipt' }
+};
+const qbDocs = k => k === 'bills' ? D.bills.filter(b => b.from === QB_FROM && live(b)) : k === 'invoices' ? (D.invoices || []).filter(i => i.from === QB_FROM && live(i))
+  : k === 'checks' ? D.vouchers.filter(v => v.from === QB_FROM && live(v)) : (D.collections || []).filter(c => c.from === QB_FROM && live(c));
+/* Each kind against the opening balance of its account(s): [account, brought in, opening]. Checks have none. */
+function qbTie(k, extra = []) {
+  const ob = id => round2(sum((D.switchOpening.lines || []).filter(l => l.acct === id).map(l => (l.dr || 0) - (l.cr || 0))));
+  const docs = qbDocs(k).concat(extra);
+  if (k === 'bills') { const ids = [...new Set([D.control.apTrade, D.control.apOther].concat(docs.map(b => b.apAccount)).filter(Boolean))];
+    return ids.map(id => [id, round2(sum(docs.filter(b => b.apAccount === id).map(b => (isMemo(b) ? -1 : 1) * b.payable))), -ob(id)]).filter(r => r[1] || r[2]); }
+  if (k === 'invoices') return [[D.control.ar, round2(sum(docs.map(i => (isMemo(i) ? -1 : 1) * i.receivable))), ob(D.control.ar)]];
+  if (k === 'undeposited') return D.control.undeposited ? [[D.control.undeposited, round2(sum(docs.map(c => c.amount))), ob(D.control.undeposited)]] : [];
+  return [];
+}
+const tieOk = rows => rows.every(r => Math.abs(round2(r[1] - r[2])) < 0.005);
+const qbTotal = (k, docs) => round2(sum(docs.map(x => k === 'bills' ? (isMemo(x) ? -1 : 1) * x.payable : k === 'invoices' ? (isMemo(x) ? -1 : 1) * x.receivable : k === 'checks' ? x.checkAmount : x.amount)));
+
+function startingPage() {
+  const ob = D.switchOpening, on = ob.date, lines = ob.lines || [], dr = round2(sum(lines.map(l => l.dr || 0))), cr = round2(sum(lines.map(l => l.cr || 0)));
+  const ro = yearClosed() || !isAdmin(), set = !!(on && lines.length);
+  const head0 = pageHead('starting', 'Where the books start when the hub takes over from QuickBooks: each account’s balance on that day, then what QuickBooks still had open.', '');
+  const step = (n, title, state, body) => `<section class="card sb-step"><div class="sb-n ${state}">${state === 'done' ? '✓' : n}</div><div class="sb-main"><h2>${title}</h2>${body}</div></section>`;
+  const s1 = step(1, 'Opening balances', set ? 'done' : 'todo', set
+    ? `<p class="sb-lead">As of <b>${esc(fdate(on))}</b>: ${lines.length} line${lines.length === 1 ? '' : 's'}, debits ${peso(dr)}, credits ${peso(cr)}.</p><p class="hint">Each balance sheet account’s balance at the end of ${esc(fdate(addDays(on, -1)))}, from QuickBooks. Nothing dated before ${esc(fdate(on))} can be entered in the hub; it’s already in these.</p>${ro ? '' : `<p>${btn('ob-edit', 'Change the opening balances', 'ghost')}</p>`}`
+    : `<p class="sb-lead">Not entered yet.</p><p class="hint">From QuickBooks’ balance sheet or trial balance on the last day before the hub takes over, account by account, in the new codes. Profit or loss for the year so far goes into Retained Earnings, so the hub’s income statement starts clean.</p>${ro ? '' : `<p>${btn('ob-edit', 'Enter the opening balances')}</p>`}`);
+  const rows = Object.entries(QB_KINDS).map(([k, x]) => { const docs = qbDocs(k), t = qbTie(k), ok = tieOk(t);
+    return { k, x, n: docs.length, total: qbTotal(k, docs), t, ok }; });
+  const s2 = step(2, 'What QuickBooks still had open', !set ? 'wait' : rows.every(r => r.ok) && rows.some(r => r.n) ? 'done' : 'todo', !set
+    ? '<p class="hint">After the opening balances: the unpaid bills, unpaid invoices, checks not yet cleared and receipts not yet deposited on that day, so they can be paid, collected, cleared and deposited here.</p>'
+    : `<p class="hint">Each list comes from a QuickBooks report as of ${esc(fdate(addDays(on, -1)))}, saved as Excel or CSV, or copied and pasted. Each is checked against its account’s opening balance.</p>
+      <div class="tbl-wrap"><table class="sb-tbl"><colgroup><col style="width:27%"><col style="width:9%"><col style="width:13%"><col style="width:33%"><col style="width:18%"></colgroup><thead><tr><th>Open items</th><th class="num">Items</th><th class="num">Total</th><th>Against the opening balance</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+        <td><b>${r.x.label}</b><span class="sub sb-sub">${r.x.what}</span></td><td class="num">${r.n}</td><td class="num">${money(r.total)}</td>
+        <td>${!r.t.length ? '<span class="hint">No account to tie to</span>' : r.t.map(([id, a, b]) => `<div class="sb-tie ${Math.abs(round2(a - b)) < 0.005 ? 'ok' : 'off'}">${Math.abs(round2(a - b)) < 0.005 ? pill('Ties') : pill('Off')} <span>${esc(acctName(id))}: opening ${money(b)}${Math.abs(round2(a - b)) < 0.005 ? '' : `, off by ${money(round2(a - b))}`}</span></div>`).join('')}</td>
+        <td>${ro ? '' : btn('qb-import', r.n ? 'Bring in more' : 'Bring in', r.n ? 'ghost sm' : 'sm', r.k)}</td></tr>`).join('')}</tbody></table></div>`);
+  const s3 = step(3, 'Check, then start entering', set && rows.every(r => r.ok) ? 'todo' : 'wait',
+    `<p class="hint">Open <a href="#health" data-act="nav" data-id="health">Books Health</a> as of ${set ? esc(fdate(on)) : 'that day'}: every tie-out should be green. Then enter from ${set ? esc(fdate(on)) : 'that day'} on, in date order: bills, payments, sales, collections, deposits, petty cash, the stock count at month end, depreciation, then the bank reconciliation.</p>`);
+  return head0 + (yearClosed() ? '<p class="lead">This year is closed.</p>' : '') + s1 + s2 + s3;
+}
+
+/* The opening balances: each balance sheet account's debit or credit, by shipment for goods in transit and by
+   employee for advances, with US dollars beside a dollar bank account. Debits must equal credits. */
+function openingForm() {
+  const was = D.switchOpening, L = (was.lines || []).map(l => ({ acct: l.acct, tag: l.tag || '', dr: l.dr || '', cr: l.cr || '', usd: l.usd || '' }));
+  const used = new Set(L.map(l => l.acct));
+  const accts = sortAccounts(D.accounts.filter(a => stmtOf(a.type)[0] === 'Balance sheet' && (a.active || used.has(a.id))).concat(D.accounts.filter(a => stmtOf(a.type)[0] !== 'Balance sheet' && used.has(a.id))));
+  accts.forEach(a => { if (!L.some(l => l.acct === a.id)) L.push({ acct: a.id, tag: '', dr: '', cr: '', usd: '' }); });
+  const defOn = was.date || `${YEAR}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
+  const draw = () => {
+    let sec = '';
+    return accts.map(a => {
+      const s = stmtOf(a.type)[0] === 'Balance sheet' ? stmtOf(a.type)[1] : 'Income and expense (should be blank)', k = tagKind(a.id), usd = bankCur(a.id) === 'USD';
+      const mine = L.map((l, i) => [l, i]).filter(([l]) => l.acct === a.id);
+      const h = s !== sec ? (sec = s, `<tr class="ob-sec"><th colspan="4">${esc(s)}</th></tr>`) : '';
+      return h + mine.map(([l, i], j) => `<tr data-acct="${a.id}" class="${j ? 'ob-more' : ''}"><td>${j ? '' : `<b>${esc(a.code || '')}</b> ${esc(a.name)}${a.id === D.control.retained ? '<span class="sub">Earlier years’ profit and this year’s up to the day before</span>' : ''}`}
+        ${k ? `<select class="ob-tag" data-i="${i}" aria-label="${k === 'ship' ? 'Shipment' : 'Employee'} for ${esc(a.name)}">${tagOptions(k, l.tag)}</select>` : ''}
+        ${usd ? `<label class="ob-usd">US$ <input class="ob-u" data-i="${i}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(l.usd)}" aria-label="US dollars in ${esc(a.name)}"></label>` : ''}</td>
+        <td class="num"><input class="ob-dr" data-i="${i}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(l.dr)}" aria-label="Debit ${esc(a.name)}"></td>
+        <td class="num"><input class="ob-cr" data-i="${i}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(l.cr)}" aria-label="Credit ${esc(a.name)}"></td>
+        <td>${k && j === mine.length - 1 ? `<button type="button" class="btn link sm ob-add" data-acct="${a.id}">+ ${k === 'ship' ? 'Shipment' : 'Employee'}</button>` : ''}</td></tr>`).join('');
+    }).join('');
+  };
+  const totals = () => { const dr = round2(sum(L.map(l => Number(numIn(l.dr)) || 0))), cr = round2(sum(L.map(l => Number(numIn(l.cr)) || 0))), d = round2(dr - cr);
+    const t = document.getElementById('ob-tot'); if (t) t.innerHTML = `<span>Debits <b>${money(dr)}</b></span><span>Credits <b>${money(cr)}</b></span><span class="${Math.abs(d) < 0.005 ? 'ok' : 'off'}">${Math.abs(d) < 0.005 ? 'Balanced' : `Off by <b>${money(Math.abs(d))}</b> (${d > 0 ? 'more debits' : 'more credits'})`}</span>`; };
+  openModal('Opening Balances', `<p class="lead">Type each account’s balance from QuickBooks at the end of the day before the hub takes over, in the new codes. Assets are usually debits; payables, other liabilities and equity credits. Put the year’s profit or loss so far into Retained Earnings with earlier years’, so the hub’s income statement starts on the day it takes over.</p>
+    <div class="fields">${F('ob-on', 'Opening balances as of (the first day the hub keeps)', inp('ob-on', defOn, 'date'), 'span2')}${F('ob-q', 'Find an account', inp('ob-q', '', 'search', 'placeholder="Code or name" autocomplete="off"'), 'span2')}</div>
+    <div class="tbl-wrap ob-wrap"><table class="ob-tbl"><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th><th></th></tr></thead><tbody id="ob-body">${draw()}</tbody></table></div>
+    <div class="ob-tot" id="ob-tot"></div>`, () => {
+    const on = val('ob-on');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(on)) return 'Enter the date the opening balances are as of.';
+    if (on.slice(0, 4) !== String(YEAR)) return `The opening balances are for the ${YEAR} books, so their date is in ${YEAR}. Switch the year at the top of the sidebar for another year.`;
+    if (on.slice(8) !== '01') return 'Opening balances are as of the first day of a month (for example September 1), so the hub keeps whole months.';
+    const first = journal().filter(d => d.src !== 'ob').map(d => d.date).sort()[0];
+    if (first && first < on) return `${fdate(first)} already has an entry in the hub, before ${fdate(on)}. The opening balances must come first.`;
+    const qb = ['bills', 'invoices', 'checks', 'undeposited'].flatMap(qbDocs).map(x => x.date).sort().pop();
+    if (qb && qb >= on) return `A document brought in from QuickBooks is dated ${fdate(qb)}, on or after ${fdate(on)}. Open items are from before the opening balances.`;
+    const out = [];
+    for (const l of L) {
+      const dr = round2(Number(numIn(l.dr)) || 0), cr = round2(Number(numIn(l.cr)) || 0), usd = round2(Number(numIn(l.usd)) || 0), a = acct(l.acct);
+      if (dr < 0 || cr < 0 || usd < 0) return `${acctName(l.acct)}: amounts can’t be negative. A balance on the other side goes in the other column.`;
+      if (dr && cr) return `${acctName(l.acct)}: fill in Debit or Credit, not both.`;
+      if (!dr && !cr) { if (usd) return `${acctName(l.acct)}: US$ is filled in but the peso balance is blank.`; continue; }
+      const k = tagKind(l.acct); if (k && !l.tag) return `${acctName(l.acct)}: ${k === 'ship' ? 'choose the shipment each amount is for' : 'choose the employee each amount is for'}.`;
+      if (a && stmtOf(a.type)[0] !== 'Balance sheet') return `${acctName(l.acct)} is an income or expense account. Put the year’s profit or loss so far into Retained Earnings instead.`;
+      out.push({ acct: l.acct, memo: '', dr, cr, ...(usd ? { usd } : {}), ...(l.tag ? { tag: l.tag } : {}) });
+    }
+    if (!out.length) return 'Type at least one balance.';
+    const dr = round2(sum(out.map(l => l.dr))), cr = round2(sum(out.map(l => l.cr)));
+    if (dr !== cr) return `Debits (${money(dr)}) and credits (${money(cr)}) are ${money(Math.abs(round2(dr - cr)))} apart. They must be equal.`;
+    return save('saveOpening', () => { D.switchOpening = { date: on, lines: out }; }, () => toast(`Opening balances as of ${fdate(on)} saved`));
+  }, 'Save', { size: 'wide', onOpen: () => {
+    const m = modalEl(), body = document.getElementById('ob-body');
+    const redraw = () => { body.innerHTML = draw(); filter(); totals(); };
+    const filter = () => { const q = val('ob-q').toLowerCase(); body.querySelectorAll('tr[data-acct]').forEach(tr => { const a = acct(tr.dataset.acct); tr.hidden = !!q && !`${a.code} ${a.name}`.toLowerCase().includes(q); }); body.querySelectorAll('tr.ob-sec').forEach(tr => { let n = tr.nextElementSibling, any = false; while (n && !n.classList.contains('ob-sec')) { if (!n.hidden) any = true; n = n.nextElementSibling; } tr.hidden = !any; }); };
+    m.addEventListener('input', e => { const t = e.target, i = Number(t.dataset.i);
+      if (t.id === 'ob-q') return filter();
+      if (t.classList.contains('ob-dr')) L[i].dr = t.value; else if (t.classList.contains('ob-cr')) L[i].cr = t.value; else if (t.classList.contains('ob-u')) L[i].usd = t.value; totals(); });
+    m.addEventListener('change', e => { const t = e.target; if (t.classList.contains('ob-tag')) L[Number(t.dataset.i)].tag = t.value; });
+    m.addEventListener('click', e => { const b = e.target.closest('.ob-add'); if (!b) return; const id = b.dataset.acct, at = L.map(l => l.acct).lastIndexOf(id); L.splice(at + 1, 0, { acct: id, tag: '', dr: '', cr: '', usd: '' }); redraw(); });
+    totals();
+  } });
+}
+
+/* ---------- Reading a QuickBooks report ----------
+   An .xlsx or .csv saved from QuickBooks, or rows copied from Excel and pasted. Columns are found by their header,
+   so it doesn't matter which QuickBooks or which columns were left in. Rows under a name heading (QuickBooks groups
+   by vendor or customer) take that name; Total rows are skipped. */
+async function readSheetFile(file) {
+  const name = file.name.toLowerCase();
+  if (/\.(csv|txt|tsv)$/.test(name)) return parseDelimited(await file.text());
+  if (/\.xlsx$/.test(name)) return readXlsx(await file.arrayBuffer());
+  if (/\.xls$/.test(name)) throw new Error('That’s the old Excel format (.xls). In Excel, Save As “Excel Workbook (.xlsx)” or CSV, then choose that file.');
+  throw new Error('Choose an Excel (.xlsx) or CSV file.');
+}
+function parseDelimited(text) {
+  const t = text.replace(/^﻿/, ''), first = t.split(/\r?\n/).find(l => l.trim()) || '', sep = (first.match(/\t/g) || []).length >= (first.match(/,/g) || []).length && /\t/.test(first) ? '\t' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true; else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c; }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+/* An .xlsx is a zip of XML files: the first sheet and its shared strings are enough. Dates come as serial numbers. */
+async function readXlsx(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), files = {};
+  let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('That file isn’t a readable Excel workbook.');
+  let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+  for (let i = 0; i < n; i++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const fname = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen)); p += 46 + nlen + xlen + clen;
+    files[fname] = { method, csize, off };
+  }
+  const get = async f => { const x = files[f]; if (!x) return '';
+    const lh = x.off, start = lh + 30 + dv.getUint16(lh + 26, true) + dv.getUint16(lh + 28, true), data = u8.subarray(start, start + x.csize);
+    if (x.method === 0) return new TextDecoder().decode(data);
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser can’t open Excel files. Save the report as CSV, or copy the rows and paste them.');
+    return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+  const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const ss = (await get('xl/sharedStrings.xml')) ? [...xml(await get('xl/sharedStrings.xml')).getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join('')) : [];
+  const wb = xml(await get('xl/workbook.xml')), rels = xml(await get('xl/_rels/workbook.xml.rels'));
+  const s1 = wb.getElementsByTagName('sheet')[0], rid = s1 && (s1.getAttribute('r:id') || s1.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+  const rel = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid), target = rel ? rel.getAttribute('Target').replace(/^\/?(xl\/)?/, '') : 'worksheets/sheet1.xml';
+  const sheet = xml(await get('xl/' + target)), rows = [];
+  const colN = ref => { let c = 0; for (const ch of ref.replace(/\d+$/, '')) c = c * 26 + ch.charCodeAt(0) - 64; return c - 1; };
+  [...sheet.getElementsByTagName('row')].forEach(r => { const out = [];
+    [...r.getElementsByTagName('c')].forEach(c => { const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
+      const val = t === 's' ? ss[Number(v && v.textContent)] : t === 'inlineStr' ? (is ? is.textContent : '') : t === 'str' || t === 'b' ? (v ? v.textContent : '') : v ? Number(v.textContent) : '';
+      out[colN(c.getAttribute('r') || 'A1')] = val; });
+    rows[Number(r.getAttribute('r')) - 1] = out; });
+  return rows.map(r => r ? Array.from(r, x => x == null ? '' : x) : []);
+}
+const QB_HEAD = {
+  date: /^(date|txn date|transaction date|invoice date|bill date|check date|date received)$/,
+  num: /^(num|no\.?|number|ref ?no\.?|ref ?#|reference( no\.?)?|invoice ?(no\.?|#|number)|bill ?(no\.?|#|number)|check ?(no\.?|#|number)|doc ?(num|no\.?))$/,
+  name: /^(name|vendor|supplier|customer|customer:job|customer\/project|payee|received from|source name|vendor name|customer name|from\/to|display name)$/,
+  due: /^due ?date$/, open: /^(open ?balance|balance ?due|amount ?due|open ?amount|open bal\.?)$/, amount: /^(amount|total|original amount|payment|deposit|debit|credit)$/,
+  type: /^(type|transaction ?type|txn ?type)$/, memo: /^(memo|memo\/description|description|particulars)$/, clr: /^(clr|cleared|cleared status|status)$/
+};
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+function qbDate(v, dmy) {
+  if (typeof v === 'number') { if (v < 20000 || v > 80000) return ''; const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return d.toISOString().slice(0, 10); }
+  const s = String(v || '').trim(); let m;
+  const y4 = y => { y = Number(y); return y < 100 ? 2000 + y : y; }, ok = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return ok(Number(m[1]), Number(m[2]), Number(m[3]));
+  if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(s))) return dmy ? ok(y4(m[3]), Number(m[2]), Number(m[1])) : ok(y4(m[3]), Number(m[1]), Number(m[2]));
+  if ((m = /^([a-z]{3,4})[a-z]*\.? (\d{1,2}),? (\d{4})$/i.exec(s)) && MON[m[1].toLowerCase()]) return ok(Number(m[3]), MON[m[1].toLowerCase()], Number(m[2]));
+  if ((m = /^(\d{1,2})[ -]([a-z]{3,4})[a-z]*[ -](\d{2,4})$/i.exec(s)) && MON[m[2].toLowerCase()]) return ok(y4(m[3]), MON[m[2].toLowerCase()], Number(m[1]));
+  return '';
+}
+function qbMoney(v) {
+  if (typeof v === 'number') return round2(v);
+  let s = String(v || '').trim(); if (!s) return NaN;
+  const neg = /^\(.*\)$/.test(s) || /^-/.test(s) || /-$/.test(s);
+  s = s.replace(/[()₱,\s-]|PHP|Php|P(?=\d)/g, '');
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return round2((neg ? -1 : 1) * Number(s));
+}
+/* Day/month order: any first part over 12 means day first; any second part over 12, month first. */
+function guessDmy(grid, col) {
+  let dmy = null;
+  grid.forEach(r => { const m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-]\d{2,4}$/.exec(String(r[col] || '').trim()); if (!m) return; if (Number(m[1]) > 12) dmy = true; else if (Number(m[2]) > 12 && dmy === null) dmy = false; });
+  return dmy;
+}
+function qbParse(grid, dmyIn) {
+  const norm = v => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  let hi = -1, cols = {};
+  for (let i = 0; i < Math.min(grid.length, 40); i++) {
+    const c = {}; (grid[i] || []).forEach((v, j) => { const h = norm(v); Object.entries(QB_HEAD).forEach(([k, re]) => { if (c[k] == null && re.test(h)) c[k] = j; }); });
+    if (c.date != null && (c.open != null || c.amount != null)) { hi = i; cols = c; break; }
+  }
+  if (hi < 0) return { err: 'Couldn’t find the column headings. The report needs at least a Date column and an Open Balance or Amount column.' };
+  const dmy = dmyIn == null ? guessDmy(grid.slice(hi + 1), cols.date) : dmyIn;
+  const amtCol = cols.open != null ? cols.open : cols.amount, out = [];
+  let group = '';
+  grid.slice(hi + 1).forEach((r, n) => {
+    r = r || [];
+    const cells = r.map(v => String(v ?? '').trim()), firstText = cells.find(v => v) || '';
+    const date = qbDate(r[cols.date], dmy), money_ = qbMoney(r[amtCol]);
+    if (/^total\b/i.test(firstText)) return;
+    if (!date) { if (firstText && !cells.slice(1).some((v, j) => v && j + 1 !== cols.name)) group = firstText.replace(/^.*:/, '').trim() || firstText; else if (firstText && cells.filter(Boolean).length === 1) group = firstText; return; }
+    if (isNaN(money_) || !money_) return;
+    const clr = cols.clr != null ? norm(r[cols.clr]) : '';
+    out.push({ row: hi + n + 2, date, ref: cols.num != null ? cells[cols.num] || '' : '', name: (cols.name != null && cells[cols.name]) || group, due: cols.due != null ? qbDate(r[cols.due], dmy) : '',
+      amount: money_, type: cols.type != null ? cells[cols.type] : '', memo: cols.memo != null ? cells[cols.memo] : '', cleared: /^(x|✓|c|r|cleared|reconciled)$/.test(clr) });
+  });
+  return { rows: out, dmy: !!dmy, dmyKnown: dmyIn != null || guessDmy(grid.slice(hi + 1), cols.date) !== null, cols };
+}
+
+/* Bring in one kind of QuickBooks open item: read the report, check each row, see the total against the
+   opening balance, then save them as documents brought in from QuickBooks. */
+function qbImportForm(k) {
+  const K = QB_KINDS[k], on = D.switchOpening.date, day = addDays(on, -1);
+  if (!on) return toast('Enter the opening balances first.', true);
+  let grid = null, parsed = null, dmy = null, items = [], pressed = '';
+  const banks = D.accounts.filter(a => a.type === 'Bank' && a.active && bankCur(a.id) === 'PHP' && !(D.banks || {})[a.id]?.custodian && a.id !== (D.accounts.find(x => x.code === '110-010') || {}).id);
+  // already brought in: the same name, number and date; or, for a row with no number, the same name, date and amount
+  const have = new Set(qbDocs(k).flatMap(x => { const nm = (x.payeeName || x.customerName || '').toLowerCase(), no = String(k === 'checks' ? x.checkNo : k === 'undeposited' ? x.refNo : x.ref || '').toLowerCase();
+    return [`${nm}|${no}|${x.date}`, `${nm}||${x.date}|${round2(k === 'bills' ? x.payable : k === 'invoices' ? x.receivable : k === 'checks' ? x.checkAmount : x.amount)}`]; }));
+  const build = () => {
+    items = (parsed && parsed.rows || []).map(r => {
+      const neg = r.amount < 0, amt = Math.abs(r.amount), t = r.type.toLowerCase();
+      let kind = '', skip = '';
+      if (k === 'bills') kind = neg || /credit/.test(t) ? 'Debit memo' : 'Bill';
+      else if (k === 'invoices') kind = neg || /credit|payment/.test(t) ? 'Credit memo' : 'Invoice';
+      else if (k === 'checks') { kind = 'Check'; if (r.cleared) skip = 'Cleared'; else if (!neg && !/check|chk|pmt|payment|expense/.test(t)) skip = 'Money in (a deposit), not a check'; }
+      else { kind = /cash/.test(t + ' ' + r.memo.toLowerCase()) ? 'Cash' : 'Check'; if (neg) skip = 'Money out, not a receipt'; }
+      if (!skip && r.date >= on) skip = `Dated on or after ${fdate(on)}: enter it in the hub`;
+      if (!skip && !r.name) skip = 'No name';
+      const key = r.ref ? `${r.name.toLowerCase()}|${r.ref.toLowerCase()}|${r.date}` : `${r.name.toLowerCase()}||${r.date}|${round2(Math.abs(r.amount))}`;
+      if (!skip && have.has(key)) skip = 'Already brought in';
+      const p = contactByName(r.name);
+      const ap = k === 'bills' ? (p ? apFor(p.roles) : D.control.apTrade) : '';
+      return { ...r, kind, amt, skip, on: !skip, contact: p, ap };
+    });
+  };
+  const preview = () => {
+    const box = document.getElementById('qb-prev'); if (!box) return;
+    if (!parsed) { box.innerHTML = ''; return; }
+    if (parsed.err) { box.innerHTML = `<p class="form-err show">${esc(parsed.err)}</p>`; return; }
+    const apOpts = cur => [D.control.apTrade, D.control.apOther].filter(Boolean).map(id => opt(id, acctName(id), cur)).join('');
+    const take = items.filter(x => x.on), extra = take.map(toDoc), tie = qbTie(k, extra);
+    box.innerHTML = `${parsed.dmyKnown ? '' : `<p class="hint">Every date could be read either way. Check the first few against QuickBooks.</p>`}
+      <div class="tbl-wrap qb-wrap"><table class="qb-tbl"><thead><tr><th><input type="checkbox" id="qb-all" ${take.length === items.filter(x => !x.skip).length && take.length ? 'checked' : ''} aria-label="Tick all"></th><th>Type</th><th>Name</th><th>Date</th><th>No.</th>${k === 'bills' || k === 'invoices' ? '<th>Due</th>' : ''}<th class="num">Amount</th>${k === 'bills' ? '<th>Payable on</th>' : ''}</tr></thead><tbody>
+      ${items.map((x, i) => `<tr class="${x.skip ? 'qb-skip' : ''}"><td><input type="checkbox" class="qb-on" data-i="${i}" ${x.on ? 'checked' : ''} ${x.skip ? 'disabled' : ''} aria-label="Bring in row ${x.row}"></td>
+        <td>${esc(x.kind)}${x.skip ? `<span class="sub">${esc(x.skip)}</span>` : ''}</td><td>${esc(x.name)}${x.contact ? '' : ` <span class="qb-new">new contact</span>`}</td>
+        <td class="dt">${esc(fdate(x.date))}</td><td class="nw">${esc(x.ref || '—')}</td>${k === 'bills' || k === 'invoices' ? `<td class="dt">${x.due ? esc(fdate(x.due)) : '—'}</td>` : ''}
+        <td class="num">${money(x.amt)}</td>${k === 'bills' ? `<td><select class="qb-ap" data-i="${i}" ${x.skip ? 'disabled' : ''} aria-label="Payables account for row ${x.row}">${apOpts(x.ap)}</select></td>` : ''}</tr>`).join('')}
+      </tbody></table></div>
+      <div class="qb-sum"><span><b>${take.length}</b> of ${items.length} row${items.length === 1 ? '' : 's'} ticked, ${peso(qbTotal(k, extra))}${k === 'bills' || k === 'invoices' ? ' (memos taken off)' : ''}</span>
+      ${tie.map(([id, a, b]) => { const d = round2(a - b), good = Math.abs(d) < 0.005; return `<span class="sb-tie ${good ? 'ok' : 'off'}">${pill(good ? 'Ties' : 'Off')} ${esc(acctName(id))}: brought in ${money(a)}, opening balance ${money(b)}${good ? '' : `, off by ${money(d)}`}</span>`; }).join('')}</div>`;
+  };
+  const toDoc = x => {
+    const base = { status: 'active', voidReason: '', voidedOn: '', createdAt: '', updatedAt: '', createdBy: '', updatedBy: '', notes: '', from: QB_FROM, entry: [], lines: [] };
+    const part = x.memo || `Brought in from QuickBooks: ${x.kind.toLowerCase()} open on ${fdate(day)}`;
+    if (k === 'bills') return { ...base, id: '', ref: x.ref, date: x.date, dueDate: x.due && x.due >= x.date ? x.due : '', payeeId: '', payeeName: x.name, tin: '', particulars: part, vatable: false, vat: 0, vatManual: false, atc: '', ewt: 0, ewtManual: false,
+      currency: 'PHP', rate: 1, payable: x.amt, apAccount: x.ap, type: x.kind === 'Debit memo' ? 'Debit memo' : '', appliesTo: '', importEntry: '', overBudget: '', repeat: false, paidBefore: 0 };
+    if (k === 'invoices') return { ...base, id: '', type: x.kind === 'Credit memo' ? 'Credit memo' : '', ref: x.ref, date: x.date, dueDate: x.due && x.due >= x.date ? x.due : '', customerId: '', customerName: x.name, tin: '', particulars: part,
+      vatable: false, vat: 0, vatManual: false, atc: '', ewt: 0, ewtManual: false, currency: 'PHP', rate: 1, receivable: x.amt, arAccount: D.control.ar, appliesTo: '', less: [], cwt: 0, paidBefore: 0 };
+    if (k === 'checks') return { ...base, id: '', cv: '', date: x.date, checkDate: x.date, checkNo: x.ref, method: 'Check', bankAcct: val('qb-bank') || D.control.bank, currency: 'PHP', rate: 1, charges: 0, payeeId: '', payeeName: x.name, tin: '', particulars: part,
+      bills: [], vatable: false, vat: 0, vatManual: false, atc: '', ewt: 0, ewtManual: false, checkAmount: x.amt, clearedOn: '' };
+    return { ...base, id: '', cr: '', date: x.date, customerId: '', customerName: x.name, method: x.kind, refNo: x.ref, custBank: '', particulars: part, invoices: [], deductions: [], cwt: 0, amount: x.amt, into: D.control.undeposited };
+  };
+  const read = async (src) => {
+    try { grid = typeof src === 'string' ? parseDelimited(src) : await readSheetFile(src); }
+    catch (e) { parsed = { err: e.message }; preview(); return; }
+    dmy = null; parsed = qbParse(grid, null); if (!parsed.err) { dmy = parsed.dmy; const d = document.getElementById('qb-dmy'); if (d) d.value = dmy ? 'dmy' : 'mdy'; }
+    build(); preview(); pressed = '';
+  };
+  openModal(`Bring In ${K.title} from QuickBooks`, `<p class="lead">Export ${K.report} as of <b>${esc(fdate(day))}</b>, the day before the opening balances, and save it as Excel (.xlsx) or CSV. Or open it in Excel, select the rows with their headings, copy, and paste them below.</p>
+    <div class="fields">
+      ${F('qb-file', 'The QuickBooks report', `<input id="qb-file" type="file" accept=".xlsx,.csv,.txt,.tsv">`, 'span2')}
+      ${F('qb-dmy', 'Dates in the report are', `<select id="qb-dmy">${opt('mdy', 'Month first (08/12/2026)', 'mdy')}${opt('dmy', 'Day first (12/08/2026)', '')}</select>`, 'span2')}
+      ${k === 'checks' ? F('qb-bank', 'Checks drawn on', `<select id="qb-bank">${banks.map(a => opt(a.id, acctName(a.id), D.control.bank)).join('')}</select>`, 'span2') : ''}
+      ${F('qb-paste', 'Or paste the rows here', `<textarea id="qb-paste" rows="3" placeholder="Copied from Excel, with the heading row"></textarea>`, 'full')}
+    </div><div id="qb-prev"></div>`, async () => {
+    if (!parsed || parsed.err) return 'Choose the QuickBooks report, or paste its rows, first.';
+    const take = items.filter(x => x.on);
+    if (!take.length) return 'Tick at least one row to bring in.';
+    const docs = take.map(toDoc), tie = qbTie(k, docs);
+    if (k === 'checks' && !val('qb-bank')) return 'Choose the bank account the checks are drawn on.';
+    const key = JSON.stringify(take.map(x => x.row));
+    if (!tieOk(tie) && pressed !== key) { pressed = key; const [id, a, b] = tie.find(r => Math.abs(round2(r[1] - r[2])) >= 0.005);
+      return `These come to ${money(a)} on ${acctName(id)}, but its opening balance is ${money(b)} (off by ${money(round2(a - b))}). Check the list against QuickBooks, or fix the opening balance. To bring them in anyway, press Bring in again; Books Health shows the difference until it’s fixed.`; }
+    const role = k === 'invoices' || k === 'undeposited' ? 'customer' : null;
+    return save('importOpenItems', () => {
+      const made = {}, seenNo = new Set(D.vouchers.map(v => v.cv).concat((D.collections || []).map(c => c.cr)));
+      const uniqNo = s => { let n = s, i = 2; while (seenNo.has(n)) n = `${s}-${i++}`; seenNo.add(n); return n; };
+      docs.forEach((d, n) => {
+        const x = take[n], nm = x.name.trim(), lk = nm.toLowerCase();
+        let p = contactByName(nm) || made[lk];
+        const want = role || (k === 'bills' ? (x.ap === D.control.apOther ? 'service' : 'supplier') : 'service');
+        if (!p) { p = { id: nextId('p'), name: nm, tin: '', address: '', accountId: '', atc: '', vatable: false, roles: [want] }; D.contacts.push(p); made[lk] = p; }
+        else if (!p.roles.includes(want) && !(k === 'checks')) p.roles = p.roles.concat([want]);
+        if (k === 'bills') { D.bills.push({ ...d, id: nextId('b'), ref: d.ref || `QB-${d.date}-${n + 1}`, payeeId: p.id, payeeName: p.name }); }
+        else if (k === 'invoices') { D.invoices = (D.invoices || []).concat([{ ...d, id: nextId('i'), ref: d.ref || `QB-${d.date}-${n + 1}`, customerId: p.id, customerName: p.name }]); }
+        else if (k === 'checks') { D.vouchers.push({ ...d, id: nextId('v'), cv: uniqNo(`QB-${d.checkNo || d.date}`), checkNo: d.checkNo || `QB-${n + 1}`, payeeId: p.id, payeeName: p.name }); }
+        else { D.collections = (D.collections || []).concat([{ ...d, id: nextId('r'), cr: uniqNo(`QB-${d.refNo || d.date}`), customerId: p.id, customerName: p.name }]); }
+      });
+    }, () => toast(`${take.length} ${K.one}${take.length === 1 ? '' : 's'} brought in from QuickBooks`));
+  }, 'Bring in', { size: 'wide', noFocus: true, onOpen: () => {
+    const m = modalEl();
+    document.getElementById('qb-file').addEventListener('change', e => { const f = e.target.files[0]; if (f) read(f); });
+    document.getElementById('qb-paste').addEventListener('paste', e => setTimeout(() => read(e.target.value), 0));
+    document.getElementById('qb-paste').addEventListener('change', e => { if (e.target.value.trim()) read(e.target.value); });
+    m.addEventListener('change', e => { const t = e.target;
+      if (t.id === 'qb-dmy' && grid) { parsed = qbParse(grid, t.value === 'dmy'); build(); preview(); }
+      else if (t.id === 'qb-bank') preview();
+      else if (t.classList.contains('qb-on')) { items[Number(t.dataset.i)].on = t.checked; preview(); }
+      else if (t.id === 'qb-all') { items.forEach(x => { if (!x.skip) x.on = t.checked; }); preview(); }
+      else if (t.classList.contains('qb-ap')) { items[Number(t.dataset.i)].ap = t.value; preview(); } });
+  } });
+}
+
 /* ---------- Setup: one page, a tab for each list the books are set up with ---------- */
 function setupPage() {
   const kids = navItem('setup').kids.filter(k => allowed(navItem(k)));
   const cur = S.st = kids.includes(S.st) ? S.st : kids[0], nUsers = (USERS || []).filter(u => u.active).length, depts = D.departments || [];
   const fig = { contacts: [D.contacts.length, 'names on bills and invoices'], users: [USERS ? nUsers : '—', `active user${nUsers === 1 ? '' : 's'}, ${(ROLE_LIST || []).length} roles`],
     accounts: [D.accounts.length, `accounts${D.accounts.some(a => !a.active) ? `, ${D.accounts.filter(a => !a.active).length} hidden` : ''}`], departments: [depts.filter(d => d.active).length, `in lists${depts.some(d => !d.active) ? `, ${depts.filter(d => !d.active).length} hidden` : ''}`],
-    company: [D.company.name ? 'Set' : 'Not set', D.company.name ? 'name, signers, backup' : 'company name and signers'] };
-  const tabs = viewTabs('st', kids.map(k => ({ id: k, label: navItem(k).label, big: String(fig[k][0]), small: fig[k][1], lvl: k === 'company' && !D.company.name ? 'yellow' : '' })), cur, 'Setup');
+    company: [D.company.name ? 'Set' : 'Not set', D.company.name ? 'name, signers, backup' : 'company name and signers'],
+    starting: [D.switchOpening.date ? fdate(D.switchOpening.date) : 'Not set', D.switchOpening.date ? 'opening balances as of' : 'opening balances and open items'] };
+  const tabs = viewTabs('st', kids.map(k => ({ id: k, label: navItem(k).label, big: String(fig[k][0]), small: fig[k][1], lvl: (k === 'company' && !D.company.name) || (k === 'starting' && !D.switchOpening.date) ? 'yellow' : '' })), cur, 'Setup');
   return head('The lists the books are built on', 'Setup', '', refreshBtn()) + tabs + `<div class="setup-body">${PAGES[cur]()}</div>`;
 }
 /* Departments: the budgets' buckets. A hidden one keeps its history and budget but can't be picked for new lines. */
@@ -8430,7 +8806,7 @@ async function historyOf(id) {
 }
 
 /* ---------- Wiring ---------- */
-const PAGES = { setup: setupPage, departments: departmentsPage, home: homePage, help: helpPage, recon: reconPage, assets: assetsPage, health: healthPage, reports: reportsPage, bills: billsPage, vouchers: vouchersPage, checks: checksPage, transfers: transfersPage, journal: journalPage, gj: gjPage, budgets: budgetsPage, summary: summaryPage, invoices: invoicesPage, collections: collectionsPage, petty: staffPage, advances: staffPage, shipments: shipmentsPage, counts: countsPage, contacts: contactsPage, accounts: accountsPage, company: companyPage, users: usersPage, log: logPage };
+const PAGES = { setup: setupPage, departments: departmentsPage, home: homePage, help: helpPage, recon: reconPage, assets: assetsPage, health: healthPage, reports: reportsPage, bills: billsPage, vouchers: vouchersPage, checks: checksPage, transfers: transfersPage, journal: journalPage, gj: gjPage, budgets: budgetsPage, summary: summaryPage, invoices: invoicesPage, collections: collectionsPage, petty: staffPage, advances: staffPage, shipments: shipmentsPage, counts: countsPage, contacts: contactsPage, accounts: accountsPage, company: companyPage, starting: startingPage, users: usersPage, log: logPage };
 const LISTS = { journal: journalList, home: homeBody, help: helpBody, recon: reconList, assets: assetList, health: () => healthBody(), reports: reportBody, bills: billList, vouchers: voucherList, checks: checkList, transfers: transferList, gj: jeList, summary: summaryBody, invoices: invoiceList, collections: collectionList, petty: staffList, advances: staffList, shipments: shipmentList, counts: countList };
 /* The (i) beside a field: one box for all of them, opened on hover, focus or a tap, kept inside the window. */
 (() => {
@@ -8598,6 +8974,8 @@ const ACT = {
   'edit-role': id => roleForm(id),
   'delete-role': id => openModal(`Delete the ${esc(id)} role?`, `<p class="lead">Nobody has this role, so nothing else changes. It can’t be undone; you’d add it again by hand.</p>`, () => usersCall('saveRole', { role: { name: id, delete: true } }, `${id} deleted`), 'Delete role', { danger: true }),
   'close-year': () => closeYearForm(),
+  'ob-edit': () => openingForm(),
+  'qb-import': id => qbImportForm(id),
   'log-search': () => { LOG.q = val('lq'); LOG.user = val('lu'); LOG.days = Number(val('ld')) || 0; loadLog(); },
   'log-person': id => { LOG.user = id; LOG.q = ''; loadLog(); scrollTo(0, 0); },
   'log-clear': () => { Object.assign(LOG, { q: '', user: '', days: 0 }); loadLog(); },

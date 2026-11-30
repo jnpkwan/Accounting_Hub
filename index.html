@@ -578,6 +578,9 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .sb-n.done{background:var(--green7)}.sb-n.wait{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 2px var(--silver)}
 .sb-main{flex:1;min-width:0}.sb-main h2{margin:6px 0 8px}.sb-lead{font-size:17px;margin:0 0 6px}
 .sb-tbl{table-layout:fixed}.sb-tbl th{white-space:normal}.sb-sub{display:block!important;margin:2px 0 0!important}.qb-tbl td.nw{white-space:nowrap}.sb-tbl td:last-child{text-align:right}.sb-tbl td:last-child .btn{white-space:nowrap}
+.tmpl-note{margin:-4px 0 12px;padding:10px 14px;border-radius:10px;background:var(--sky);color:var(--ink);font-size:15px}
+.sb-acts{display:flex;flex-wrap:wrap;gap:12px}.ob-pre{margin:0 0 16px;padding:14px 18px;border-radius:12px;background:#FFF6D6;box-shadow:inset 4px 0 0 #FFC62E;font-size:15.5px}.ob-pre ul{margin:6px 0 0;padding-left:20px}.ob-pre li{margin:3px 0}
+.tb-tbl tr.tb-need td{background:#FFF6D6}.tb-tbl select{max-width:360px}.tb-off{color:#B3261E}.qb-sum .ok{color:var(--green7);font-weight:700}
 .sb-tie{display:flex;align-items:flex-start;gap:8px;margin:3px 0;font-size:14px;line-height:1.35}.sb-tie .pill{flex:0 0 auto}
 .sb-tie.off span:last-child{color:#B3261E;font-weight:600}
 .pill.p-ties{background:var(--green7);color:#fff}.pill.p-off{background:#B3261E;color:#fff}
@@ -946,7 +949,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.59';
+const APP_VERSION = '3.61';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -1161,7 +1164,7 @@ function freshData() {
     signers: { prepared: '', checked: '', approved: '' },
     accounts, contacts: [], bills: [], vouchers: [], journals: [], banks: {}, invoices: [], collections: [], deposits: [], shipments: [], pettyCash: [], liquidations: [], recons: [], assets: [], tagsBefore: {}, tagAcctsBefore: {},
     departments: DEPARTMENTS_START.map(name => ({ name, active: true })), hasDepartments: true, budgets: [],
-    switchOpening: { date: '', lines: [] },   // the balances typed in at the switch from QuickBooks (Opening balances tab)
+    switchOpening: { date: '', lines: [] }, qbMap: {},   // the balances typed in at the switch from QuickBooks (Opening balances tab)
     yearOpening: { date: '', lines: [] },     // this year's opening, written when the year before was closed (Year opening tab)
     opening: { date: '', lines: [] },         // whichever of the two applies to the year on screen
     lockedThrough: '', closedThrough: 0, years: []
@@ -4933,7 +4936,8 @@ const TABLES = [
     rows: () => [['Company name', D.company.name], ['Company TIN', D.company.tin || null], ['Address', D.company.address || null], ['Bank, as printed', D.bankName],
       ['Prepared by', D.signers.prepared || null], ['Checked by', D.signers.checked || null], ['Approved by', D.signers.approved || null],
       ['Opening balances as of', D.switchOpening.date || null], ['Books locked through', D.lockedThrough || null], ['Years closed through', D.closedThrough ? String(D.closedThrough) : null],
-      ['Check layouts', D.checkLayouts && Object.keys(D.checkLayouts).length ? JSON.stringify(D.checkLayouts) : null]] }
+      ['Check layouts', D.checkLayouts && Object.keys(D.checkLayouts).length ? JSON.stringify(D.checkLayouts) : null],
+      ['QuickBooks account map', D.qbMap && Object.keys(D.qbMap).length ? JSON.stringify(D.qbMap) : null]] }
 ];
 /* Turn one tab into objects keyed by header name, headers in row 1. Every column the hub reads must be present;
    rows keep their sheet row number, so a problem points at the right row. */
@@ -5579,6 +5583,7 @@ function dataFromTables(sheets, ctx = {}) {
     company: { name: S_['Company name'], tin: S_['Company TIN'] || '', address: S_.Address || '' }, bankName: S_['Bank, as printed'] || 'Metrobank', control,
     signers: { prepared: S_['Prepared by'] || '', checked: S_['Checked by'] || '', approved: S_['Approved by'] || '' },
     checkLayouts: (() => { try { return JSON.parse(S_['Check layouts'] || '{}') || {}; } catch (e) { return {}; } })(),
+    qbMap: (() => { try { return JSON.parse(S_['QuickBooks account map'] || '{}') || {}; } catch (e) { return {}; } })(),
     accounts, contacts, bills: bills.concat(foreignBills), vouchers: vouchers.concat(foreignVouchers), journals, banks,
     invoices: invoices.concat(foreignInvoices), collections: collections.concat(foreignCollections), deposits, departments, hasDepartments: !!sheets.Departments, budgets,
     shipments, pettyCash, liquidations, recons, assets,
@@ -5643,6 +5648,15 @@ function salesForm(i0, asMemo) {
   const x = edit ? JSON.parse(JSON.stringify(i0)) : { ref: '', date: defaultDate(), dueDate: '', customerName: '', tin: '', particulars: '', lines: [blank()], vatable: true, vat: '', vatManual: false, appliesTo: '', notes: '', type: memo ? 'Credit memo' : '', less: [], cwt: '' };
   if (!x.lines.length) x.lines.push(blank());
   if (!x.less) x.less = []; if (!x.cwt) x.cwt = '';
+  /* A new invoice opens with the accounts, departments and descriptions of the latest one (that customer's, once
+     picked), amounts blank, so the encoder types only the figures. A line left blank is left out on save. */
+  const lastInv = id => (D.invoices || []).filter(i => live(i) && !isMemo(i) && !i.from && (i.lines || []).length && (!id || i.customerId === id)).sort((a, b) => b.date.localeCompare(a.date) || String(b.ref).localeCompare(String(a.ref)))[0];
+  const fromTmpl = i => { x.lines = i.lines.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); x.less = (i.less || []).map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); };
+  const untouched = () => x.lines.concat(x.less).every(l => !String(l.amount || '').trim());
+  let tmplFrom = null;
+  const tmplNote = p => { const el = document.getElementById('s-tmpl'); if (!el) return; el.hidden = !tmplFrom;
+    if (tmplFrom) el.innerHTML = `Accounts from invoice <b>${esc(tmplFrom.ref)}</b>${p && tmplFrom.customerId === p.id ? '' : ` (${esc(tmplFrom.customerName)})`}${p ? '' : '. Pick the customer to use theirs'}. Type only the amounts; a line left blank is left out.`; };
+  if (!edit && !memo) { const t = lastInv(); if (t) { fromTmpl(t); tmplFrom = t; } }
   const settled = edit ? invPayers(self).filter(c => c.cr) : [], doneSoFar = round2(sum(settled.flatMap(c => c.invoices.filter(p => p.invoiceId === self).map(p => p.amount))) + (memo ? 0 : sum(invPayers(self).filter(m => !m.cr).map(m => m.receivable))));
   const depts = (D.departments || []).length > 0, customers = D.contacts.filter(isCustomer);
   const body = `<div class="vform"><div class="section"><h3>${memo ? 'Credit memo' : 'Invoice'}</h3><div class="fields">
@@ -5654,7 +5668,7 @@ function salesForm(i0, asMemo) {
       ${F('s-part', 'Particulars', inp('s-part', x.particulars, 'text', `placeholder="${memo ? 'e.g. 6 pcs returned, wrong size' : 'e.g. Hand tools per DR 2026-0412'}"`), 'full')}
       ${memo ? F('s-applies', 'Apply it to', '<select id="s-applies"></select>', 'full') : ''}
     </div><p class="hint" id="s-note" style="margin-top:8px"></p></div>
-    <div class="section"><h3>${memo ? 'What it takes back' : 'What was sold'}</h3><div id="s-lines"></div><p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="s-add">Split across another account</button></p></div>
+    <div class="section"><h3>${memo ? 'What it takes back' : 'What was sold'}</h3><p class="tmpl-note" id="s-tmpl" hidden></p><div id="s-lines"></div><p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="s-add">Split across another account</button></p></div>
     ${memo ? '' : `<div class="section"><h3>Less: taken off by the customer ${tip('For a customer that sends its own statement and pays the net: its commission, marketing, barcode charges, returns. Each is booked in the month of the sale, and the receivable is what they’ll actually pay. Leave it empty for an ordinary invoice.')}</h3><div id="s-less"></div>
       <p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="s-add-less">Add a charge they took off</button></p>
       <div class="fields" style="margin-top:14px">${F('s-cwt', 'CWT withheld (₱)', inp('s-cwt', x.cwt || '', 'number', 'step="0.01" min="0" inputmode="decimal" placeholder="0.00"'))}<p class="hint span2" style="align-self:end" id="s-cwt-h"></p></div></div>`}
@@ -5716,10 +5730,15 @@ function salesForm(i0, asMemo) {
     read();
     const p = contactByName(x.customerName);
     fillTin('s-tin', p);
-    if (p) { if (!edit && x.lines.every(l => !l.accountId && !l.amount) && p.accountId) { x.lines = [{ accountId: p.accountId, desc: '', amount: '', dept: '' }]; drawLines(); } if (p.vatable === false && !edit) document.getElementById('s-vatable').checked = false;
-      // the charges this customer took off last time, ready for this month's amounts
-      if (!edit && !memo && x.less.every(l => !l.accountId && !l.amount)) { const last = (D.invoices || []).filter(i => i.customerId === p.id && live(i) && !isMemo(i) && (i.less || []).length).sort((a, b) => b.date.localeCompare(a.date))[0];
-        if (last) { x.less = last.less.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); drawLess(); document.getElementById('s-note').textContent = `The charges ${p.name} took off invoice ${last.ref} are listed below. Type this statement’s amounts; remove any that don’t apply.`; } } }
+    if (p) { if (p.vatable === false && !edit) document.getElementById('s-vatable').checked = false;
+      // this customer's own last invoice, or else the latest one with the sales line on this customer's usual account
+      if (!edit && untouched()) {
+        const own = memo ? null : lastInv(p.id);
+        if (own) { fromTmpl(own); tmplFrom = own; }
+        else if (p.accountId) { if (memo || !x.lines.length) x.lines = [blank()]; x.lines = x.lines.map((l, n) => n ? l : { ...l, accountId: p.accountId }).slice(0, memo ? 1 : x.lines.length); }
+        drawLines(); if (!memo) drawLess();
+        tmplNote(p);
+      } }
     drawApplies(); update();
   };
   openModal(edit ? `Edit ${memo ? 'Credit Memo' : 'Invoice'} ${esc(i0.ref)}` : memo ? 'New Credit Memo' : 'New Sales Invoice', body, () => {
@@ -5736,7 +5755,7 @@ function salesForm(i0, asMemo) {
     if (!x.particulars) return `Enter the particulars, so the ${name} says what it’s for.`;
     for (let n = 0; n < x.lines.length; n++) {
       const l = x.lines[n];
-      if (!l.accountId && !l.amount && !l.desc) continue;
+      if (!String(l.amount || '').trim() || Number(numIn(l.amount)) === 0) { if (!l.accountId && l.desc) return `Line ${n + 1}: choose the account and type the amount, or remove it.`; continue; }
       if (!l.accountId) return `Line ${n + 1}: choose the account.`;
       if (!(numIn(l.amount) > 0)) return `Line ${n + 1}: enter an amount greater than zero.`;
       if (notFor(l.accountId, salesAccounts(memo), memo ? 'a credit memo' : 'a sales invoice')) return `Line ${n + 1}: ${notFor(l.accountId, salesAccounts(memo), memo ? 'a credit memo' : 'a sales invoice')}`;
@@ -5745,7 +5764,7 @@ function salesForm(i0, asMemo) {
     if (!c.lines.length) return 'Add an account and an amount.';
     for (let n = 0; n < x.less.length; n++) {
       const l = x.less[n];
-      if (!l.accountId && !l.amount && !l.desc) continue;
+      if (!String(l.amount || '').trim() || Number(numIn(l.amount)) === 0) continue;
       if (!l.accountId) return `Charge ${n + 1}: choose the account.`;
       if (!(numIn(l.amount) > 0)) return `Charge ${n + 1}: enter an amount greater than zero, or remove it.`;
       if (notFor(l.accountId, lessAccounts(), 'what a customer takes off')) return `Charge ${n + 1}: ${notFor(l.accountId, lessAccounts(), 'what a customer takes off')}`;
@@ -5782,7 +5801,7 @@ function salesForm(i0, asMemo) {
       else D.invoices.push({ id: nextId('i'), ...rec, status: 'active', voidReason: '', voidedOn: '', createdAt: '', updatedAt: '', createdBy: '', updatedBy: '' });
     }, () => toast(`${memo ? 'Credit memo' : 'Invoice'} ${x.ref} saved`));
   }, 'Save', { size: 'wide', noFocus: true, onOpen: () => {
-    drawLines(); drawLess(); drawApplies();
+    drawLines(); drawLess(); drawApplies(); tmplNote(null);
     if (x.vatManual) document.getElementById('s-vat').value = x.vat;
     update();
     const m = modalEl();
@@ -7690,25 +7709,25 @@ const GUIDE = {
     book: null, shows: ['On every printed voucher.'], watch: ['The address and TIN print exactly as typed.']
   },
   starting: { who: 'setup',
-    what: 'Where the books start when the hub takes over from QuickBooks. The opening balances are each account’s balance on that day. Then the bills, invoices, checks and receipts QuickBooks still had open come in, so they can be paid, collected, cleared and deposited here. Admins only.',
-    when: 'Once, when the hub takes over: for the September 2026 test run, and again for the go-live on January 1, 2027.',
+    what: 'Before the hub can keep the books, it needs to know where things stood on the day it starts: how much is in each bank, how much the company owes, and how much it is owed. This page is where you tell it, using reports from QuickBooks. Only Admins see it.',
+    when: 'Once, on the day the hub takes over from QuickBooks. We do it for the September 2026 test, and again for January 1, 2027.',
     steps: [
-      ['Clear the test entries (the Sheet’s owner)', 'In the Google Sheet: Accounting Hub menu, Clear the entries, keep the lists, and type CLEAR. Every entry, contact, shipment, fixed asset, budget and the opening balances go. The chart of accounts, departments, bank details, company and printing settings, check layouts, users and roles stay. A copy of the books as they were is saved to Drive first. Then open the hub and press ⌘⌥R'],
-      ['Get the reports from QuickBooks', 'All as of the last day before the hub takes over (August 31, 2026 for the test), saved as Excel: the Balance Sheet or Trial Balance, Unpaid Bills Detail, Open Invoices, each bank account’s uncleared checks, what’s still in Undeposited Funds, each employee’s cash advance, the petty cash count, and the fixed asset list with each asset’s cost and depreciation to date'],
-      ['Check Setup', 'Chart of Accounts: every bank account QuickBooks has, each with its code (Add account for a missing one), and the petty cash fund account. Company and Printing: name, TIN, signatories. Departments. Users and Roles: tick Financial Reports on the Approver role'],
-      ['Add what the balances are split by', 'Contacts: each employee holding a cash advance or a petty cash fund (role Employee). Suppliers and customers come in with the open items, and the rest as they’re entered. Petty Cash: each fund’s custodian and amount (Edit fund). Shipments: each one still in transit that day. Fixed Assets: each asset with its cost, life, and Depreciated before the hub (its accumulated depreciation that day)'],
-      ['Turn QuickBooks’ accounts into the new codes', 'QuickBooks still has the old accounts. The chart of accounts file says which old account each new one comes from. Where several old accounts land on one new one, add them together'],
-      ['Enter the opening balances', 'Setup, Starting Balances, Enter the opening balances. The date is the first day the hub keeps (September 1, 2026). Type each balance sheet account’s balance in Debit or Credit. A dollar bank account also takes its US$. Goods in transit is split by shipment and advances by employee (+ Shipment, + Employee for more lines). Retained Earnings takes earlier years’ profit plus this year’s up to the day before, which QuickBooks shows as Retained Earnings and Net Income. It saves only when debits equal credits'],
-      ['Bring in what QuickBooks still had open', 'On the same page, Bring in for each list: Unpaid bills, Unpaid invoices, Checks not cleared (choose the bank; one bank at a time), and Not yet deposited. Choose the Excel file, or copy the rows in Excel and paste them. The hub finds the columns by their headings, skips the Total rows, and lists every row with its date, number and amount. Check the dates read the right way round (Month first or Day first), and untick anything that shouldn’t come in. Each list is checked against its account’s opening balance: Ties means it agrees'],
-      ['Check Books Health', 'As of the opening day. Every card should be green. A red payables, receivables or undeposited card means the open items and the opening balance differ, and it says by how much'],
-      ['Enter the month', 'From the opening day on, in date order: bills; checks and transfers (paying the bills brought in too); sales invoices; collections; deposits; petty cash; advances and liquidations; journal entries; shipments received; the month-end stock count; depreciation. Then reconcile each bank account. The checks brought in are on it, to tick when they show on the statement'],
-      ['Compare with QuickBooks', 'Financial Reports for the month against QuickBooks’ for the same month, account by account through the new codes. Write down every difference: something the hub is missing, or a different way of booking it']
+      ['Empty the practice books', 'Only the owner of the Google Sheet does this. Open the Google Sheet. Click the menu Accounting Hub, then Clear the entries, keep the lists. Type CLEAR in capital letters. It throws away the practice entries but keeps the list of accounts, the users and the settings. It saves a copy first, just in case. Then open the hub and press ⌘⌥R'],
+      ['Get the reports from QuickBooks', 'In QuickBooks, set each report’s date to the last day before the hub starts (August 31, 2026 for the test), and save each one as an Excel file: the Trial Balance; Unpaid Bills Detail; Open Invoices; the checks each bank hadn’t paid yet; the checks and cash still in Undeposited Funds. Also have ready: each worker’s cash advance, the shipments still on their way, and the list of equipment with what each cost'],
+      ['Add the people and things that need names', 'Some money belongs to a person or a shipment, so the hub needs their names first. In Contacts, add each worker who has a cash advance or looks after petty cash, as an Employee. On Petty Cash, press Set up a fund and say who keeps it and how much it holds. On Shipments, add each shipment still on its way. On Fixed Assets, add each piece of equipment: what it cost, and how much of it was already used up (depreciated) by the start day'],
+      ['Fill in the opening balances from QuickBooks', 'Go to Setup, then Starting Balances. Press Fill in from QuickBooks’ Trial Balance and choose the Trial Balance file. The hub reads every QuickBooks account and finds where it goes in the new list of accounts. If it can’t find one, that row turns yellow: pick where it goes. All the income and expenses go into Retained Earnings, the profit the company has kept. Press Next'],
+      ['Check them and save', 'Now you see every account with its amount. A yellow box at the top lists what still needs you. A cash advance needs the worker’s name; if more than one worker has one, press + Employee and split the amount. Goods on their way need their shipment. Make sure the date says September 1, 2026. When the Debits and Credits are the same, it says Balanced. Press Save. Next time, the hub remembers every account you picked'],
+      ['Bring in what was still open', 'Still on Starting Balances, there are four lists: bills not paid yet, invoices not collected yet, checks the bank hadn’t paid yet, and checks or cash not deposited yet. For each one, press Bring in and choose its QuickBooks file. Look at the rows and make sure the dates look right. Press Bring in. Each list should say Ties, which means it matches the opening balance'],
+      ['Check that everything matches', 'Open Books Health and set the date to September 1, 2026. Every card should be green. A red card tells you what doesn’t match, and by how much'],
+      ['Type in September', 'Enter everything from September in date order, just like normal work: bills, checks, sales, collections, deposits, petty cash, cash advances. The bills and invoices you brought in can be paid and collected like any others'],
+      ['Close September', 'At the end of the month: type in the stock count, record the depreciation on Fixed Assets, and reconcile each bank with its September statement. The checks you brought in are on the list, ready to tick once the bank paid them'],
+      ['Compare with QuickBooks', 'Open Financial Reports for September and put it next to QuickBooks’ September reports. Go down account by account. Write down every number that is different and why: something the hub can’t do yet, or something it does a different way']
     ],
-    book: { say: 'On August 31, QuickBooks shows ₱1,200,000 in Metrobank, ₱10,000 of petty cash, ₱800,000 of stock, ₱450,000 owed to suppliers, ₱1,000,000 of capital, and ₱560,000 of profit kept (earlier years’ and this year’s so far). The opening balances, as of September 1:',
+    book: { say: 'Say QuickBooks shows this on August 31: ₱1,200,000 in Metrobank, ₱10,000 of petty cash, ₱800,000 of stock, ₱450,000 owed to suppliers, ₱1,000,000 put in by the owners, and ₱560,000 of profit kept. The hub starts on September 1 with:',
       rows: [['111-010 · Cash in Bank - Metrobank', 1200000, 0], ['110-020 · Petty Cash Fund', 10000, 0], ['130-010 · Inventories', 800000, 0], ['210-010 · Accounts Payable - Trade', 0, 450000], ['310-010 · Capital Stock', 0, 1000000], ['330-010 · Retained Earnings', 0, 560000]],
-      note: 'One entry, dated September 1, called Opening balance. The ₱450,000 is then brought in as the unpaid bills that make it up, with no entry of their own, so paying one takes it off Accounts Payable once.' },
-    shows: ['The opening balances are one entry, Opening balance, dated the opening day: in All Entries, the bank registers and every report.', 'Open items show on their own pages, marked Brought in from QuickBooks.'],
-    watch: ['Nothing dated before the opening day can be entered. It’s already in the opening balances.', 'Open items have no entry of their own. They can be paid, collected, cleared or deposited, but not edited or voided. If a list came in wrong, clear the entries and start again.', 'Income and expense accounts have no opening balance, so the hub’s income statement for the first month is that month alone.', 'Bills in dollars come in as pesos, at QuickBooks’ open balance.', 'QuickBooks booked import costs straight to cost of sales. The hub keeps them in goods in transit until the shipment is received, and takes cost of sales from the stock count. Cost of sales and inventory differ from QuickBooks while a shipment is in transit.']
+      note: 'That is one entry, called Opening balance. The ₱450,000 owed then comes in as the real bills that make it up, so paying a bill takes it off only once.' },
+    shows: ['The opening balances show as one entry called Opening balance, dated the start day.', 'Bills, invoices, checks and receipts you bring in say “Brought in from QuickBooks”.'],
+    watch: ['You can’t type in anything dated before the start day. It’s already inside the opening balances.', 'What you bring in from QuickBooks can be paid, collected, cleared or deposited, but not changed or voided. If a list came in wrong, empty the books and start again.', 'The first month’s profit report shows only that month. That’s on purpose.', 'Bills in US dollars come in as pesos.', 'QuickBooks counts import costs as cost of sales straight away. The hub waits until the shipment arrives. So cost of sales can look different while a shipment is still on its way.']
   },
   users: { who: 'setup',
     what: 'Who can sign in, and what each person can do. Each person has one role; each role is a set of permissions.',
@@ -8071,13 +8090,13 @@ const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); ret
    documents. Each kind is checked against its account's opening balance before it's saved. */
 const QB_KINDS = {
   bills: { label: 'Unpaid bills', title: 'Unpaid Bills', what: 'bills and vendor credits still unpaid', page: 'bills',
-    report: 'QuickBooks’ <b>Unpaid Bills Detail</b> report (Vendors &amp; Payables)', one: 'bill' },
+    report: 'the <b>Unpaid Bills Detail</b> report', one: 'bill' },
   invoices: { label: 'Unpaid invoices', title: 'Unpaid Invoices', what: 'invoices and credit memos still open', page: 'invoices',
-    report: 'QuickBooks’ <b>Open Invoices</b> report (Customers &amp; Receivables)', one: 'invoice' },
+    report: 'the <b>Open Invoices</b> report', one: 'invoice' },
   checks: { label: 'Checks not cleared', title: 'Checks Not Cleared', what: 'checks written that the bank hadn’t paid', page: 'checks',
-    report: 'the bank account’s uncleared checks: the <b>Reconciliation Detail</b> report’s “Uncleared transactions”, or the register with only uncleared items', one: 'check' },
+    report: 'the checks this bank hadn’t paid yet (the <b>Reconciliation Detail</b> report, the part called Uncleared)', one: 'check' },
   undeposited: { label: 'Not yet deposited', title: 'Receipts Not Yet Deposited', what: 'checks and cash received but not deposited', page: 'collections',
-    report: 'what’s still in <b>Undeposited Funds</b>: the Make Deposits list, or a Transaction Detail report of Undeposited Funds with only items not deposited', one: 'receipt' }
+    report: 'the checks and cash still in <b>Undeposited Funds</b>', one: 'receipt' }
 };
 const qbDocs = k => k === 'bills' ? D.bills.filter(b => b.from === QB_FROM && live(b)) : k === 'invoices' ? (D.invoices || []).filter(i => i.from === QB_FROM && live(i))
   : k === 'checks' ? D.vouchers.filter(v => v.from === QB_FROM && live(v)) : (D.collections || []).filter(c => c.from === QB_FROM && live(c));
@@ -8100,30 +8119,122 @@ function startingPage() {
   const head0 = pageHead('starting', 'Where the books start when the hub takes over from QuickBooks: each account’s balance on that day, then what QuickBooks still had open.', '');
   const step = (n, title, state, body) => `<section class="card sb-step"><div class="sb-n ${state}">${state === 'done' ? '✓' : n}</div><div class="sb-main"><h2>${title}</h2>${body}</div></section>`;
   const s1 = step(1, 'Opening balances', set ? 'done' : 'todo', set
-    ? `<p class="sb-lead">As of <b>${esc(fdate(on))}</b>: ${lines.length} line${lines.length === 1 ? '' : 's'}, debits ${peso(dr)}, credits ${peso(cr)}.</p><p class="hint">Each balance sheet account’s balance at the end of ${esc(fdate(addDays(on, -1)))}, from QuickBooks. Nothing dated before ${esc(fdate(on))} can be entered in the hub; it’s already in these.</p>${ro ? '' : `<p>${btn('ob-edit', 'Change the opening balances', 'ghost')}</p>`}`
-    : `<p class="sb-lead">Not entered yet.</p><p class="hint">From QuickBooks’ balance sheet or trial balance on the last day before the hub takes over, account by account, in the new codes. Profit or loss for the year so far goes into Retained Earnings, so the hub’s income statement starts clean.</p>${ro ? '' : `<p>${btn('ob-edit', 'Enter the opening balances')}</p>`}`);
+    ? `<p class="sb-lead">As of <b>${esc(fdate(on))}</b>: ${lines.length} line${lines.length === 1 ? '' : 's'}, debits ${peso(dr)}, credits ${peso(cr)}.</p><p class="hint">What each account held at the end of ${esc(fdate(addDays(on, -1)))}. Nothing dated before ${esc(fdate(on))} can be typed in: it’s already in these.</p>${ro ? '' : `<p class="sb-acts">${btn('ob-edit', 'Change the opening balances', 'ghost')}${btn('ob-qb', 'Fill in again from QuickBooks', 'ghost')}</p>`}`
+    : `<p class="sb-lead">Not done yet.</p><p class="hint">Use QuickBooks’ Trial Balance for the day before the hub starts. The hub reads it and fills everything in for you to check.</p>${ro ? '' : `<p class="sb-acts">${btn('ob-qb', 'Fill in from QuickBooks’ Trial Balance')}${btn('ob-edit', 'Type them in', 'ghost')}</p>`}`);
   const rows = Object.entries(QB_KINDS).map(([k, x]) => { const docs = qbDocs(k), t = qbTie(k), ok = tieOk(t);
     return { k, x, n: docs.length, total: qbTotal(k, docs), t, ok }; });
   const s2 = step(2, 'What QuickBooks still had open', !set ? 'wait' : rows.every(r => r.ok) && rows.some(r => r.n) ? 'done' : 'todo', !set
-    ? '<p class="hint">After the opening balances: the unpaid bills, unpaid invoices, checks not yet cleared and receipts not yet deposited on that day, so they can be paid, collected, cleared and deposited here.</p>'
-    : `<p class="hint">Each list comes from a QuickBooks report as of ${esc(fdate(addDays(on, -1)))}, saved as Excel or CSV, or copied and pasted. Each is checked against its account’s opening balance.</p>
+    ? '<p class="hint">After the opening balances: the bills not paid yet, invoices not collected yet, checks the bank hadn’t paid yet, and checks or cash not deposited yet.</p>'
+    : `<p class="hint">Four lists from QuickBooks, for ${esc(fdate(addDays(on, -1)))}. Each is checked against the opening balances: <b>Ties</b> means it matches.</p>
       <div class="tbl-wrap"><table class="sb-tbl"><colgroup><col style="width:27%"><col style="width:9%"><col style="width:13%"><col style="width:33%"><col style="width:18%"></colgroup><thead><tr><th>Open items</th><th class="num">Items</th><th class="num">Total</th><th>Against the opening balance</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
         <td><b>${r.x.label}</b><span class="sub sb-sub">${r.x.what}</span></td><td class="num">${r.n}</td><td class="num">${money(r.total)}</td>
         <td>${!r.t.length ? '<span class="hint">No account to tie to</span>' : r.t.map(([id, a, b]) => `<div class="sb-tie ${Math.abs(round2(a - b)) < 0.005 ? 'ok' : 'off'}">${Math.abs(round2(a - b)) < 0.005 ? pill('Ties') : pill('Off')} <span>${esc(acctName(id))}: opening ${money(b)}${Math.abs(round2(a - b)) < 0.005 ? '' : `, off by ${money(round2(a - b))}`}</span></div>`).join('')}</td>
         <td>${ro ? '' : btn('qb-import', r.n ? 'Bring in more' : 'Bring in', r.n ? 'ghost sm' : 'sm', r.k)}</td></tr>`).join('')}</tbody></table></div>`);
   const s3 = step(3, 'Check, then start entering', set && rows.every(r => r.ok) ? 'todo' : 'wait',
-    `<p class="hint">Open <a href="#health" data-act="nav" data-id="health">Books Health</a> as of ${set ? esc(fdate(on)) : 'that day'}: every tie-out should be green. Then enter from ${set ? esc(fdate(on)) : 'that day'} on, in date order: bills, payments, sales, collections, deposits, petty cash, the stock count at month end, depreciation, then the bank reconciliation.</p>`);
+    `<p class="hint">Open <a href="#health" data-act="nav" data-id="health">Books Health</a> for ${set ? esc(fdate(on)) : 'the start day'}: every card should be green. Then type in the month, in date order. At month end: the stock count, depreciation, and each bank’s reconciliation.</p>`);
   return head0 + (yearClosed() ? '<p class="lead">This year is closed.</p>' : '') + s1 + s2 + s3;
+}
+
+/* QuickBooks' account names (2026) and where each lands in the coded chart: a code, 'pl' (income or expense: this
+   year's profit, into Retained Earnings), or 'skip' (non-posting). From the chart of accounts file's "From" column
+   and its Retired Accounts tab. Split ones list every account the balance can be split among. */
+const QB_ACCT_MAP = {"cash on hand":"110-010","cash":"110-010","petty cash fund":"110-020","revolving fund":"110-020","undeposited funds":"110-090","cash in bank - metrobank":"111-010","cash in bank - eastwest":"111-020","cash in bank - usd":"111-030","accounts receivable - trade":"120-010","accounts receivable - others":"120-020","allowance for bad debts":"129-010","inventories":"130-010","inventory asset":"130-010","goods in transit - supplier cost":"131-010","goods in transit":"131-010","goods in transit - ocean freight":"131-020","ocean freight-cogs":"pl","goods in transit - freight & handling":"131-030","freight and handling-cogs":"pl","freight costs-cogs":"pl","goods in transit - insurance":"131-040","insurance-cogs":"pl","goods in transit - duties":"131-050","duties & vat expense-cogs":"pl","goods in transit - brokerage fees":"131-060","brokerage fees-cogs":"pl","goods in transit - import documentation & fees":"131-070","import documentation & fee-cogs":"pl","goods in transit - arrastre, stevedoring & van out":"131-080","arrastre,stev &van out-cogs":"pl","goods in transit - ppf x-ray":"131-090","ppf xray-cogs":"pl","goods in transit - trade facilitation / customs / port":"131-100","trade facilitation/custom/port":"pl","goods in transit - destination charge - trucking":"131-110","destination charge-truckingcogs":"pl","allowance for inventory obsolescence":"139-010","input vat":"140-010","creditable withholding tax":"140-020","creditable tax at source":"140-020","prepaid income tax":"140-030","advances - employees":"141-010","advances to suppliers":"141-020","advances - trade":"141-020","advances - others":"141-030","prepaid expenses":"142-010","prepaid expense":"142-010","suspense - to be cleared":"149-010","temporary account":"149-010","land":"150-010","building & improvements":"150-020","warehouse equipment":"150-030","furniture, fixtures, tools & equipment":"150-040","furniture,fixtures,tools& equip":"150-040","transportation equipment":"150-050","leasehold improvements":"150-060","accumulated depreciation - building & improvements":"159-020","accumulated depreciation - warehouse equipment":"159-030","accumulated depreciation - furniture, fixtures, tools & equipment":"159-040","accumulated depreciation - ffte":"159-040","accumulated depreciation - transportation equipment":"159-050","accumulated depreciation - leasehold improvements":"159-060","refundable deposits":"170-010","deposits & cash bonds":"170-010","investments":"170-020","accounts payable - trade":"210-010","accounts payable - others":"210-020","output vat":"220-010","expanded withholding tax payable":"220-020","wht expanded":"220-020","withholding tax on compensation payable":"220-030","income tax payable":"220-040","sss contributions payable":"221-010","philhealth contributions payable":"221-020","pag-ibig contributions payable":"221-030","accrued expenses payable":"230-010","salaries payable":"230-020","payroll liabilities":"230-020","advances from customers":"230-030","due to / from stockholders":"240-010","loans payable - current portion":"250-010","loans amortization":"250-010","short-term loans and trust receipts payable":"250-020","loans payable - noncurrent":"260-010","loans payable":"260-010","retirement benefit obligation":"260-020","capital stock":"310-010","additional paid-in capital":"320-010","retained earnings":"330-010","dividends":"340-010","dividends paid":"340-010","sales - citihardware bacolod inc":"410-010","sales - ct hardware bacolod inc":"410-010","sales - citihardware gensan inc.":"410-020","sales - ct hardware gensan inc.":"410-020","sales - citihardware gensan zamboanga":"410-030","sales - ct hardware gensan zamb":"410-030","sales - citihardware mindanao inc":"410-040","sales - ct hardware mindanao in":"410-040","sales - davao citihardware inc.":"410-050","sales - davao ct hardware inc.":"410-050","sales - decoarts marketing inc.":"410-060","sales - pangi lcy trading corp":"410-070","sales - toril lcy trading corp":"410-080","sales - shopee":"410-090","sales - others":"410-900","sales":"410-900","sales returns and allowances":"420-010","se - sales return":"420-010","sales discounts":"420-020","shipping and delivery income":"430-010","concession commission income":"440-010","concession commission":"440-010","cost of goods sold":"510-010","commission, bonus & incentives":"610-010","se - commission, bonus&incen":"610-010","commission - citihardware":"620-010","se - commission ct":"620-010","service fee - citihardware":"620-020","service fee -citihardware-cogs":"620-020","merchant account fees":"620-030","merchant account fees-cogs":"620-030","barcode expense":"620-040","se - barcode expense":"620-040","se - universal barcode":"pl","marketing, advertising & promotions":"630-010","se - marketing, ads & promo exp":"630-010","advertising and promotion":"pl","merchandising & agency fees":"630-020","se - merchandising & agency fee":"630-020","agency fee":"pl","delivery and freight out":"640-010","se - trucking &dispatch expense":"640-010","se - freight expense":"pl","labor & handling":"640-020","se - labor & handling expense":"640-020","warranty expense":"pl","training, travel & transportation - selling":"650-020","se - training, travel & transp":"650-020","salaries & wages":"710-010","ga - salaries & wages":"710-010","13th month, allowances & benefits":"710-020","ga - 13th mo., allowances & ben":"710-020","employees benefit":"pl","sss contributions":"710-030","ga - sss-social security system":"710-030","philhealth contributions":"710-040","ga - phic expense":"710-040","ga - philippine health insu co":"pl","pag-ibig contributions":"710-050","ga - hdmf expense":"710-050","ga - home dev mutual fund":"pl","meal expenses":"710-060","ga - meal expenses":"710-060","retirement benefit expense":"710-070","rental expense":"720-010","ga - rental expense":"720-010","light, power & water":"720-020","ga - light, power & water exp":"720-020","security services":"720-030","ga - security expense":"720-030","repairs & maintenance":"720-040","ga - repairs & maintenance":"720-040","office & warehouse supplies":"730-010","ga - office &warehouse supplies":"730-010","ga - office supplies":"pl","communication & internet":"730-020","ga - communict'n & internet exp":"730-020","ga - telephone expense":"pl","computer and internet expenses":"pl","printing and reproduction":"730-030","ga - printing and reproduction":"730-030","fuel, oil & transportation":"730-040","ga - fuel & oil":"730-040","ga - travel expense":"pl","auto and truck expenses":"pl","professional fees":"740-010","ga - professional fees":"740-010","management fee":"740-020","ga - management fee":"740-020","service fees":"740-030","ga - service fee":"740-030","notarial fees":"740-040","ga - notarial fee":"740-040","job order expenses":"740-050","ga - job order expenses":"740-050","taxes & duties":"750-010","ga - taxes expense":"750-010","ga - other taxes & duties":"pl","permits & licenses":"750-020","ga - permits & licenses":"750-020","depreciation expense":"760-010","ga - depreciation expense":"760-010","amortization expense":"760-020","insurance expense":"770-010","ga - insurance expense":"770-010","representation & entertainment":"780-010","ga - representation expense":"780-010","ga - meals and entertainment":"pl","bank service charges":"790-010","ga - bank service charges":"790-010","ga - interest exp &bank charges":"pl","bad debts":"790-020","inventory losses & damages":"790-030","interest income - bank":"810-010","interest income-bank":"810-010","foreign exchange gain (loss)":"810-020","other income":"810-030","gain (loss) on sale of assets":"810-040","interest expense - loans":"850-010","penalties & surcharges":"850-020","income tax expense":"910-010","se - purchase cost":"pl","opening balance equity":"330-010","ask my accountant":"pl","estimates":"skip","purchase orders":"skip","sales orders":"skip","arrastre & stevedoring expense":"pl","se - warranties, returns & disc":"pl","bad debts, loss & damages":"pl"};
+const QB_ACCT_SPLIT = {"accounts payable -sss,phic,hdmf":["221-010","221-020","221-030"],"se - warranties, returns & disc":["420-020","650-010"],"bad debts, loss & damages":["790-020","790-030"],"ga - interest exp &bank charges":["850-010"]};
+/* ---------- Filling the opening balances from QuickBooks' Trial Balance ----------
+   Each QuickBooks account goes to its new code: the choice made last time (Settings, QuickBooks account map), else
+   the chart's map, else an account of the same name, else it's picked here. Income and expense accounts are this
+   year's profit so far and go into Retained Earnings. Nothing is saved here: it opens the opening balances filled
+   in, to check, split and save. */
+const isPL = id => { const a = acct(id); return !!a && stmtOf(a.type)[0] !== 'Balance sheet'; };
+const qbKey = s => String(s || '').replace(/^\s*[\d.]+\s*[·•–-]\s*/, '').trim().toLowerCase().replace(/\s+/g, ' ');
+function qbResolve(name) {
+  const keys = [...new Set([qbKey(name), qbKey(String(name).split(':').pop())])];
+  for (const k of keys) {
+    const was = (D.qbMap || {})[k];
+    if (was && (was === 'pl' || was === 'skip' || acct(was))) return { to: was, how: 'last' };
+    if (QB_ACCT_SPLIT[k]) { const ids = QB_ACCT_SPLIT[k].map(c => (D.accounts.find(a => a.code === c) || {}).id).filter(Boolean);
+      if (ids.length && ids.every(isPL)) return { to: 'pl', how: 'chart' };
+      if (ids.length) return { to: ids[0], how: 'split', split: ids }; }
+    const v = QB_ACCT_MAP[k];
+    if (v === 'pl' || v === 'skip') return { to: v, how: 'chart' };
+    const a = v ? D.accounts.find(x => x.code === v) : D.accounts.find(x => x.name.toLowerCase() === k);
+    if (a) return { to: isPL(a.id) ? 'pl' : a.id, how: 'chart' };
+  }
+  return { to: '', how: '' };
+}
+/* A trial balance's rows: the account name is the last words before the Debit column (QuickBooks Desktop puts each
+   sub-account level in its own column), then the debit and credit. Headings and Total rows are skipped. */
+function tbParse(grid) {
+  const norm = v => String(v ?? '').trim().toLowerCase();
+  let hi = -1, dc = -1, cc = -1;
+  for (let i = 0; i < Math.min(grid.length, 40); i++) { const r = grid[i] || []; const d = r.findIndex(v => norm(v) === 'debit'), c = r.findIndex(v => norm(v) === 'credit'); if (d >= 0 && c >= 0) { hi = i; dc = d; cc = c; break; } }
+  if (hi < 0) return { err: 'Couldn’t find the Debit and Credit columns. Use QuickBooks’ Trial Balance report.' };
+  const rows = [];
+  grid.slice(hi + 1).forEach(r => { r = r || [];
+    const name = r.slice(0, Math.min(dc, cc)).map(v => String(v ?? '').trim()).filter(v => v && isNaN(qbMoney(v))).pop() || '';
+    if (!name || /^total\b/i.test(name)) return;
+    const dr = qbMoney(r[dc]), cr = qbMoney(r[cc]), d = isNaN(dr) ? 0 : dr, c = isNaN(cr) ? 0 : cr;
+    if (!d && !c) return;
+    const net = round2(d - c);
+    rows.push({ name, dr: net > 0 ? net : 0, cr: net < 0 ? -net : 0 });
+  });
+  if (!rows.length) return { err: 'The report has no amounts in it.' };
+  // the report's date ("As of August 31, 2026", or "Aug 31, 26" over the columns): the hub starts the day after
+  const day = grid.slice(0, hi + 1).flat().map(v => typeof v === 'string' ? qbDate(v.trim(), false) : '').find(Boolean) || '';
+  return { rows, day };
+}
+function qbTbForm() {
+  let parsed = null, rows = [];
+  const bs = sortAccounts(D.accounts.filter(a => a.active && !isPL(a.id)));
+  const choices = cur => `<option value="">Choose where it goes</option>${opt('pl', 'Income or expense: into Retained Earnings', cur)}${opt('skip', 'Leave it out', cur)}<optgroup label="Balance sheet accounts">${bs.map(a => opt(a.id, acctLabel(a), cur)).join('')}</optgroup>`;
+  const draw = () => {
+    const box = document.getElementById('tb-prev'); if (!box) return;
+    if (!parsed) { box.innerHTML = ''; return; }
+    if (parsed.err) { box.innerHTML = `<p class="form-err show">${esc(parsed.err)}</p>`; return; }
+    const dr = round2(sum(rows.map(r => r.dr))), cr = round2(sum(rows.map(r => r.cr))), pl = round2(sum(rows.filter(r => r.to === 'pl').map(r => r.cr - r.dr))), left = rows.filter(r => !r.to).length;
+    box.innerHTML = `<div class="tbl-wrap qb-wrap"><table class="qb-tbl tb-tbl"><thead><tr><th>In QuickBooks</th><th class="num">Debit</th><th class="num">Credit</th><th>Goes to</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr class="${r.to ? '' : 'tb-need'}"><td>${esc(r.name)}${!r.to ? '<span class="sub">Not found. Choose where it goes.</span>' : r.how === 'split' ? '<span class="sub">Split it on the next screen.</span>' : ''}</td>
+        <td class="num">${r.dr ? money(r.dr) : ''}</td><td class="num">${r.cr ? money(r.cr) : ''}</td>
+        <td><select class="tb-to" data-i="${i}" aria-label="Where ${esc(r.name)} goes">${choices(r.to)}</select></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="qb-sum"><span>${rows.length} accounts. Debits <b>${money(dr)}</b>, credits <b>${money(cr)}</b>${Math.abs(dr - cr) < 0.005 ? '' : ` <b class="tb-off">(${money(Math.abs(round2(dr - cr)))} apart: is it the whole report?)</b>`}</span>
+      <span>This year’s profit so far, into Retained Earnings: <b>${money(pl)}</b>${pl < 0 ? ' (a loss)' : ''}</span>
+      ${left ? `<span class="tb-off"><b>${left}</b> account${left === 1 ? '' : 's'} still to choose, in yellow.</span>` : '<span class="ok">Every account has a place.</span>'}</div>`;
+  };
+  const read = async src => {
+    try { parsed = tbParse(typeof src === 'string' ? parseDelimited(src) : await readSheetFile(src)); } catch (e) { parsed = { err: e.message }; }
+    rows = parsed.err ? [] : parsed.rows.map(r => { const x = qbResolve(r.name); return { ...r, to: x.to, how: x.how, picked: false }; });
+    draw();
+  };
+  openModal('Fill In From QuickBooks', `<p class="lead">In QuickBooks, open the <b>Trial Balance</b> for the last day before the hub takes over (August 31, 2026 for the test). Save it as Excel. Choose that file here, or copy its rows in Excel and paste them below.</p>
+    <p class="hint">The hub finds the new account for each QuickBooks account. Anything it can’t find turns yellow for you to choose. Nothing is saved yet: next you see the opening balances filled in, to check and save.</p>
+    <div class="fields">${F('tb-file', 'QuickBooks’ Trial Balance', '<input id="tb-file" type="file" accept=".xlsx,.csv,.txt,.tsv">', 'span2')}${F('tb-paste', 'Or paste the rows here', '<textarea id="tb-paste" rows="2" placeholder="Copied from Excel, with the Debit and Credit headings"></textarea>', 'span2')}</div>
+    <div id="tb-prev"></div>`, () => {
+    if (!parsed || parsed.err) return 'Choose the Trial Balance, or paste its rows, first.';
+    const need = rows.filter(r => !r.to); if (need.length) return `Choose where ${need.length === 1 ? `“${need[0].name}”` : `${need.length} accounts`} go${need.length === 1 ? 'es' : ''}. They’re in yellow.`;
+    const by = {}, add = (id, n) => { by[id] = round2((by[id] || 0) + n); };
+    rows.forEach(r => { if (r.to === 'skip') return; add(r.to === 'pl' ? D.control.retained : r.to, r.dr - r.cr); });
+    const lines = Object.entries(by).filter(([, n]) => Math.abs(n) >= 0.005).map(([id, n]) => ({ acct: id, tag: '', dr: n > 0 ? n : '', cr: n < 0 ? -n : '', usd: '' }));
+    const map = {}; rows.filter(r => r.picked || r.how === 'last').forEach(r => { map[qbKey(r.name)] = r.to; });
+    const splits = rows.filter(r => r.how === 'split' && !r.picked).map(r => r.name);
+    closeModal(); openingForm({ lines, map, splits, on: parsed.day ? addDays(parsed.day, 1) : '' });
+  }, 'Next: check the balances', { size: 'wide', noFocus: true, onOpen: () => {
+    const m = modalEl();
+    document.getElementById('tb-file').addEventListener('change', e => { const f = e.target.files[0]; if (f) read(f); });
+    document.getElementById('tb-paste').addEventListener('paste', e => setTimeout(() => read(e.target.value), 0));
+    document.getElementById('tb-paste').addEventListener('change', e => { if (e.target.value.trim()) read(e.target.value); });
+    m.addEventListener('change', e => { const t = e.target; if (t.classList.contains('tb-to')) { const r = rows[Number(t.dataset.i)]; r.to = t.value; r.picked = true; draw(); } });
+  } });
 }
 
 /* The opening balances: each balance sheet account's debit or credit, by shipment for goods in transit and by
    employee for advances, with US dollars beside a dollar bank account. Debits must equal credits. */
-function openingForm() {
-  const was = D.switchOpening, L = (was.lines || []).map(l => ({ acct: l.acct, tag: l.tag || '', dr: l.dr || '', cr: l.cr || '', usd: l.usd || '' }));
+function openingForm(pre) {
+  const was = D.switchOpening, L = (pre ? pre.lines : was.lines || []).map(l => ({ acct: l.acct, tag: l.tag || '', dr: l.dr || '', cr: l.cr || '', usd: l.usd || '' }));
   const used = new Set(L.map(l => l.acct));
   const accts = sortAccounts(D.accounts.filter(a => stmtOf(a.type)[0] === 'Balance sheet' && (a.active || used.has(a.id))).concat(D.accounts.filter(a => stmtOf(a.type)[0] !== 'Balance sheet' && used.has(a.id))));
   accts.forEach(a => { if (!L.some(l => l.acct === a.id)) L.push({ acct: a.id, tag: '', dr: '', cr: '', usd: '' }); });
-  const defOn = was.date || `${YEAR}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
+  const defOn = (pre && pre.on) || was.date || `${YEAR}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`;
   const draw = () => {
     let sec = '';
     return accts.map(a => {
@@ -8140,7 +8251,9 @@ function openingForm() {
   };
   const totals = () => { const dr = round2(sum(L.map(l => Number(numIn(l.dr)) || 0))), cr = round2(sum(L.map(l => Number(numIn(l.cr)) || 0))), d = round2(dr - cr);
     const t = document.getElementById('ob-tot'); if (t) t.innerHTML = `<span>Debits <b>${money(dr)}</b></span><span>Credits <b>${money(cr)}</b></span><span class="${Math.abs(d) < 0.005 ? 'ok' : 'off'}">${Math.abs(d) < 0.005 ? 'Balanced' : `Off by <b>${money(Math.abs(d))}</b> (${d > 0 ? 'more debits' : 'more credits'})`}</span>`; };
-  openModal('Opening Balances', `<p class="lead">Type each account’s balance from QuickBooks at the end of the day before the hub takes over, in the new codes. Assets are usually debits; payables, other liabilities and equity credits. Put the year’s profit or loss so far into Retained Earnings with earlier years’, so the hub’s income statement starts on the day it takes over.</p>
+  const tagged = pre ? [...new Set(L.filter(l => tagKind(l.acct) && (l.dr || l.cr)).map(l => l.acct))] : [];
+  const preNote = pre ? `<div class="ob-pre"><b>Filled in from QuickBooks. Nothing is saved yet.</b> Before you save:<ul>${tagged.map(id => `<li>${esc(acctName(id))}: choose ${tagKind(id) === 'ship' ? 'the shipment' : 'the employee'}. If it’s for more than one, press + ${tagKind(id) === 'ship' ? 'Shipment' : 'Employee'} and split the amount.</li>`).join('')}${(pre.splits || []).map(n => `<li>“${esc(n)}” went to one account. Split it the way it should be.</li>`).join('')}${L.some(l => bankCur(l.acct) === 'USD' && (l.dr || l.cr)) ? '<li>A dollar bank account: type its US$ too.</li>' : ''}<li>Check the date, then Save.</li></ul></div>` : '';
+  openModal('Opening Balances', `${preNote}<p class="lead">Each account’s amount from QuickBooks, at the end of the day before the hub starts. What the company has (cash, stock, what customers owe) is usually a Debit. What it owes, and the owners’ money, is usually a Credit. This year’s profit so far goes into Retained Earnings.</p>
     <div class="fields">${F('ob-on', 'Opening balances as of (the first day the hub keeps)', inp('ob-on', defOn, 'date'), 'span2')}${F('ob-q', 'Find an account', inp('ob-q', '', 'search', 'placeholder="Code or name" autocomplete="off"'), 'span2')}</div>
     <div class="tbl-wrap ob-wrap"><table class="ob-tbl"><thead><tr><th>Account</th><th class="num">Debit</th><th class="num">Credit</th><th></th></tr></thead><tbody id="ob-body">${draw()}</tbody></table></div>
     <div class="ob-tot" id="ob-tot"></div>`, () => {
@@ -8165,7 +8278,7 @@ function openingForm() {
     if (!out.length) return 'Type at least one balance.';
     const dr = round2(sum(out.map(l => l.dr))), cr = round2(sum(out.map(l => l.cr)));
     if (dr !== cr) return `Debits (${money(dr)}) and credits (${money(cr)}) are ${money(Math.abs(round2(dr - cr)))} apart. They must be equal.`;
-    return save('saveOpening', () => { D.switchOpening = { date: on, lines: out }; }, () => toast(`Opening balances as of ${fdate(on)} saved`));
+    return save('saveOpening', () => { D.switchOpening = { date: on, lines: out }; if (pre && Object.keys(pre.map || {}).length) D.qbMap = { ...(D.qbMap || {}), ...pre.map }; }, () => toast(`Opening balances as of ${fdate(on)} saved`));
   }, 'Save', { size: 'wide', onOpen: () => {
     const m = modalEl(), body = document.getElementById('ob-body');
     const redraw = () => { body.innerHTML = draw(); filter(); totals(); };
@@ -8243,7 +8356,7 @@ function qbDate(v, dmy) {
   const y4 = y => { y = Number(y); return y < 100 ? 2000 + y : y; }, ok = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= 31 ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
   if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return ok(Number(m[1]), Number(m[2]), Number(m[3]));
   if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(s))) return dmy ? ok(y4(m[3]), Number(m[2]), Number(m[1])) : ok(y4(m[3]), Number(m[1]), Number(m[2]));
-  if ((m = /^([a-z]{3,4})[a-z]*\.? (\d{1,2}),? (\d{4})$/i.exec(s)) && MON[m[1].toLowerCase()]) return ok(Number(m[3]), MON[m[1].toLowerCase()], Number(m[2]));
+  if ((m = /^(?:as of )?([a-z]{3,4})[a-z]*\.? (\d{1,2}),? (\d{2}|\d{4})$/i.exec(s)) && MON[m[1].toLowerCase()]) return ok(y4(m[3]), MON[m[1].toLowerCase()], Number(m[2]));
   if ((m = /^(\d{1,2})[ -]([a-z]{3,4})[a-z]*[ -](\d{2,4})$/i.exec(s)) && MON[m[2].toLowerCase()]) return ok(y4(m[3]), MON[m[2].toLowerCase()], Number(m[1]));
   return '';
 }
@@ -8346,7 +8459,7 @@ function qbImportForm(k) {
     dmy = null; parsed = qbParse(grid, null); if (!parsed.err) { dmy = parsed.dmy; const d = document.getElementById('qb-dmy'); if (d) d.value = dmy ? 'dmy' : 'mdy'; }
     build(); preview(); pressed = '';
   };
-  openModal(`Bring In ${K.title} from QuickBooks`, `<p class="lead">Export ${K.report} as of <b>${esc(fdate(day))}</b>, the day before the opening balances, and save it as Excel (.xlsx) or CSV. Or open it in Excel, select the rows with their headings, copy, and paste them below.</p>
+  openModal(`Bring In ${K.title} from QuickBooks`, `<p class="lead">In QuickBooks, open ${K.report} for <b>${esc(fdate(day))}</b>, the day before the hub starts. Save it as Excel, then choose the file here. Or copy the rows in Excel, with their headings, and paste them below.</p>
     <div class="fields">
       ${F('qb-file', 'The QuickBooks report', `<input id="qb-file" type="file" accept=".xlsx,.csv,.txt,.tsv">`, 'span2')}
       ${F('qb-dmy', 'Dates in the report are', `<select id="qb-dmy">${opt('mdy', 'Month first (08/12/2026)', 'mdy')}${opt('dmy', 'Day first (12/08/2026)', '')}</select>`, 'span2')}
@@ -8975,6 +9088,7 @@ const ACT = {
   'delete-role': id => openModal(`Delete the ${esc(id)} role?`, `<p class="lead">Nobody has this role, so nothing else changes. It can’t be undone; you’d add it again by hand.</p>`, () => usersCall('saveRole', { role: { name: id, delete: true } }, `${id} deleted`), 'Delete role', { danger: true }),
   'close-year': () => closeYearForm(),
   'ob-edit': () => openingForm(),
+  'ob-qb': () => qbTbForm(),
   'qb-import': id => qbImportForm(id),
   'log-search': () => { LOG.q = val('lq'); LOG.user = val('lu'); LOG.days = Number(val('ld')) || 0; loadLog(); },
   'log-person': id => { LOG.user = id; LOG.q = ''; loadLog(); scrollTo(0, 0); },

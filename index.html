@@ -578,7 +578,6 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .sb-n.done{background:var(--green7)}.sb-n.wait{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 2px var(--silver)}
 .sb-main{flex:1;min-width:0}.sb-main h2{margin:6px 0 8px}.sb-lead{font-size:17px;margin:0 0 6px}
 .sb-tbl{table-layout:fixed}.sb-tbl th{white-space:normal}.sb-sub{display:block!important;margin:2px 0 0!important}.qb-tbl td.nw{white-space:nowrap}.sb-tbl td:last-child{text-align:right}.sb-tbl td:last-child .btn{white-space:nowrap}
-.tmpl-note{margin:-4px 0 12px;padding:10px 14px;border-radius:10px;background:var(--sky);color:var(--ink);font-size:15px}
 .sb-acts{display:flex;flex-wrap:wrap;gap:12px}.ob-pre{margin:0 0 16px;padding:14px 18px;border-radius:12px;background:#FFF6D6;box-shadow:inset 4px 0 0 #FFC62E;font-size:15.5px}.ob-pre ul{margin:6px 0 0;padding-left:20px}.ob-pre li{margin:3px 0}
 .tb-tbl tr.tb-need td{background:#FFF6D6}.tb-tbl select{max-width:360px}.tb-off{color:#B3261E}.qb-sum .ok{color:var(--green7);font-weight:700}
 .sb-tie{display:flex;align-items:flex-start;gap:8px;margin:3px 0;font-size:14px;line-height:1.35}.sb-tie .pill{flex:0 0 auto}
@@ -949,7 +948,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.61';
+const APP_VERSION = '3.62';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -5654,8 +5653,6 @@ function salesForm(i0, asMemo) {
   const fromTmpl = i => { x.lines = i.lines.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); x.less = (i.less || []).map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); };
   const untouched = () => x.lines.concat(x.less).every(l => !String(l.amount || '').trim());
   let tmplFrom = null;
-  const tmplNote = p => { const el = document.getElementById('s-tmpl'); if (!el) return; el.hidden = !tmplFrom;
-    if (tmplFrom) el.innerHTML = `Accounts from invoice <b>${esc(tmplFrom.ref)}</b>${p && tmplFrom.customerId === p.id ? '' : ` (${esc(tmplFrom.customerName)})`}${p ? '' : '. Pick the customer to use theirs'}. Type only the amounts; a line left blank is left out.`; };
   if (!edit && !memo) { const t = lastInv(); if (t) { fromTmpl(t); tmplFrom = t; } }
   const settled = edit ? invPayers(self).filter(c => c.cr) : [], doneSoFar = round2(sum(settled.flatMap(c => c.invoices.filter(p => p.invoiceId === self).map(p => p.amount))) + (memo ? 0 : sum(invPayers(self).filter(m => !m.cr).map(m => m.receivable))));
   const depts = (D.departments || []).length > 0, customers = D.contacts.filter(isCustomer);
@@ -5668,7 +5665,7 @@ function salesForm(i0, asMemo) {
       ${F('s-part', 'Particulars', inp('s-part', x.particulars, 'text', `placeholder="${memo ? 'e.g. 6 pcs returned, wrong size' : 'e.g. Hand tools per DR 2026-0412'}"`), 'full')}
       ${memo ? F('s-applies', 'Apply it to', '<select id="s-applies"></select>', 'full') : ''}
     </div><p class="hint" id="s-note" style="margin-top:8px"></p></div>
-    <div class="section"><h3>${memo ? 'What it takes back' : 'What was sold'}</h3><p class="tmpl-note" id="s-tmpl" hidden></p><div id="s-lines"></div><p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="s-add">Split across another account</button></p></div>
+    <div class="section"><h3>${memo ? 'What it takes back' : 'What was sold'}</h3><div id="s-lines"></div><p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="s-add">Split across another account</button></p></div>
     ${memo ? '' : `<div class="section"><h3>Less: taken off by the customer ${tip('For a customer that sends its own statement and pays the net: its commission, marketing, barcode charges, returns. Each is booked in the month of the sale, and the receivable is what they’ll actually pay. Leave it empty for an ordinary invoice.')}</h3><div id="s-less"></div>
       <p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="s-add-less">Add a charge they took off</button></p>
       <div class="fields" style="margin-top:14px">${F('s-cwt', 'CWT withheld (₱)', inp('s-cwt', x.cwt || '', 'number', 'step="0.01" min="0" inputmode="decimal" placeholder="0.00"'))}<p class="hint span2" style="align-self:end" id="s-cwt-h"></p></div></div>`}
@@ -5737,7 +5734,6 @@ function salesForm(i0, asMemo) {
         if (own) { fromTmpl(own); tmplFrom = own; }
         else if (p.accountId) { if (memo || !x.lines.length) x.lines = [blank()]; x.lines = x.lines.map((l, n) => n ? l : { ...l, accountId: p.accountId }).slice(0, memo ? 1 : x.lines.length); }
         drawLines(); if (!memo) drawLess();
-        tmplNote(p);
       } }
     drawApplies(); update();
   };
@@ -5801,7 +5797,7 @@ function salesForm(i0, asMemo) {
       else D.invoices.push({ id: nextId('i'), ...rec, status: 'active', voidReason: '', voidedOn: '', createdAt: '', updatedAt: '', createdBy: '', updatedBy: '' });
     }, () => toast(`${memo ? 'Credit memo' : 'Invoice'} ${x.ref} saved`));
   }, 'Save', { size: 'wide', noFocus: true, onOpen: () => {
-    drawLines(); drawLess(); drawApplies(); tmplNote(null);
+    drawLines(); drawLess(); drawApplies();
     if (x.vatManual) document.getElementById('s-vat').value = x.vat;
     update();
     const m = modalEl();

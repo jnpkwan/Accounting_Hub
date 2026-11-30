@@ -948,7 +948,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.63';
+const APP_VERSION = '3.64';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -1584,7 +1584,10 @@ const purchaseNotFor = (id, what) => isCogs(id) ? cogsMsg(id) : notFor(id, purch
 const billLineAccounts = () => sortAccounts(purchaseAccounts().concat(D.control.inputVat && acct(D.control.inputVat) ? [acct(D.control.inputVat)] : []));
 const billLineNotFor = (id, what) => id && id === D.control.inputVat ? '' : purchaseNotFor(id, what);
 const salesAccounts = memo => postableAccounts().filter(a => !autoIds().includes(a.id) && (INCOME_T.includes(a.type) || (memo && DEPT_TYPES.includes(a.type))));
-const feeAccounts = () => postableAccounts().filter(a => !autoIds().includes(a.id) && ['Expense', 'Other Expense', 'Cost of Goods Sold'].includes(a.type));
+/* What a customer can keep back from a collection: fees and discounts (expenses), or a loan the company owes that
+   customer, paid down by what they keep (a loans payable account: a liability named for a loan, or in the 250 group). */
+const isLoanAcct = a => ['Other Current Liability', 'Long Term Liability'].includes(a.type) && (/loan|trust receipt/i.test(a.name) || /^250-/.test(a.code || ''));
+const feeAccounts = () => postableAccounts().filter(a => !autoIds().includes(a.id) && (['Expense', 'Other Expense', 'Cost of Goods Sold'].includes(a.type) || isLoanAcct(a)));
 const notFor = (id, list, what) => id && !list.some(a => a.id === id) ? `${acctName(id)} isn’t used on ${what}. Pick another account.` : '';
 /* By code. An account without one (books from before codes) sorts at the end of the section its type belongs to. */
 const TYPE_DIGIT = { 'Bank': 1, 'Accounts Receivable': 1, 'Other Current Asset': 1, 'Fixed Asset': 1, 'Other Asset': 1, 'Accounts Payable': 2, 'Credit Card': 2, 'Other Current Liability': 2, 'Long Term Liability': 2,
@@ -5903,7 +5906,7 @@ function collectionForm(c0) {
     <div class="section"><h3>Withholding and deductions</h3><div class="fields">
       ${F('c-cwt', 'Withheld by the customer, per their 2307 (₱) <button type="button" class="autolink" id="c-cwt1">1%</button> <button type="button" class="autolink" id="c-cwt2">2%</button>', inp('c-cwt', x.cwt || '', 'number', 'step="0.01" min="0" inputmode="decimal" placeholder="0.00"'), 'span2')}
       <p class="hint span2" style="align-self:end" id="c-cwt-h"></p></div>
-      <div id="c-ded" style="margin-top:12px"></div><p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="c-add">Add a deduction</button> <span class="hint">Platform or bank fees, discounts: anything kept back that isn’t withholding.</span></p></div>
+      <div id="c-ded" style="margin-top:12px"></div><p style="margin:12px 0 0"><button type="button" class="btn ghost sm" id="c-add">Add a deduction</button> <span class="hint">Platform or bank fees, discounts, or a loan they’re paying themselves back: anything kept back that isn’t withholding.</span></p></div>
     <div class="section"><p class="warnline" id="c-warn"></p><div class="checkamt"><span class="label">Amount received</span><span class="big" id="c-total">₱0.00</span></div></div>
     <div class="section"><h3>Accounting entry</h3><div class="entry" id="c-entry"></div></div>
     <div class="section" style="margin-bottom:0">${F('c-notes', 'Notes (optional)', `<textarea id="c-notes">${esc(x.notes || '')}</textarea>`)}</div></div>`;
@@ -5980,6 +5983,7 @@ function collectionForm(c0) {
       if (!(numIn(l.amount) > 0)) return `Deduction ${n + 1}: enter an amount greater than zero.`;
       if (notFor(l.accountId, feeAccounts(), 'a deduction')) return `Deduction ${n + 1}: ${notFor(l.accountId, feeAccounts(), 'a deduction')}`;
       if (!l.dept && needsDept(l.accountId)) return `Deduction ${n + 1}: choose the department it’s for.`;
+      if (l.dept && isLoanAcct(acct(l.accountId) || {})) return `Deduction ${n + 1}: paying down a loan isn’t spending, so it doesn’t draw from a budget. Set the department to No budget.`;
     }
     if (!(c.amount > 0)) return 'The amount received must be more than zero.';
     if (c.entry.some(e => (e.dr || e.cr) && !e.acct)) return 'An account for receivables, withholding or undeposited funds isn’t set up yet. Ask an admin to open the hub and finish the update.';
@@ -7530,7 +7534,7 @@ const GUIDE = {
       rows: [['110-090 · Undeposited Funds', 111000, 0], ['140-020 · Creditable Withholding Tax', 1000, 0], ['120-010 · Accounts Receivable - Trade', 0, 112000], ['', null, null], ['111-010 · Cash in Bank - Metrobank', 111000, 0], ['110-090 · Undeposited Funds', 0, 111000]],
       note: 'First the customer’s debt goes away: ₱111,000 as a check in hand and ₱1,000 as tax the company can claim. Then the deposit moves the check from “in hand” to “in the bank”.' },
     shows: ['Accounts Receivable and Cash in Bank on the Balance Sheet.', 'Creditable Withholding Tax: on the Balance Sheet, used against the company’s income tax.', 'The cash receipts book, and CWT by Customers, in the Google Sheet.'],
-    watch: ['Undeposited Funds is only for customers’ payments. Other cash (change from an advance, an asset sold) goes to Cash on Hand.', 'Keep the 2307; the accountant needs it to claim the CWT.']
+    watch: ['A customer that keeps back part of a payment to pay down a loan it made the company: Add a deduction on that loan’s account (250-010 Loans Payable, or the loan’s own account), with the department left at No budget. It lowers what the company still owes.', 'Undeposited Funds is only for customers’ payments. Other cash (change from an advance, an asset sold) goes to Cash on Hand.', 'Keep the 2307; the accountant needs it to claim the CWT.', 'When a customer keeps back money to pay itself back for a loan it gave us, add a deduction on the loan’s account (for example 250-010 Loans Payable - Current Portion), with No budget. It lowers what we owe them.']
   },
   checks: { who: 'everyday',
     what: 'Every check the company wrote, and whether the bank has paid it yet (cleared).',

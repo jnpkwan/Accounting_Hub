@@ -948,7 +948,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.62';
+const APP_VERSION = '3.63';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -2032,7 +2032,7 @@ function billsToEnter() {
 function repeatBill(id) {
   const t = billOf(id); if (!t) return;
   docForm('bill', { payeeId: t.payeeId, payeeName: t.payeeName, tin: t.tin, particulars: t.particulars, ref: '', date: todayIso(), dueDate: '', vatable: t.vatable, vat: '', vatManual: false, atc: t.atc, ewt: '', ewtManual: false,
-    lines: t.lines.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: l.amount, dept: l.dept || '', tag: l.tag || '', vat: l.vat, wt: l.wt })), bills: [], currency: t.currency || 'PHP', rate: t.rate || 1, apAccount: t.apAccount, notes: '', repeat: true });
+    lines: t.lines.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: l.amount, dept: '', tag: l.tag || '', vat: l.vat, wt: l.wt })), bills: [], currency: t.currency || 'PHP', rate: t.rate || 1, apAccount: t.apAccount, notes: '', repeat: true });
 }
 
 /* ---------- Paying bills in a batch ----------
@@ -5650,7 +5650,8 @@ function salesForm(i0, asMemo) {
   /* A new invoice opens with the accounts, departments and descriptions of the latest one (that customer's, once
      picked), amounts blank, so the encoder types only the figures. A line left blank is left out on save. */
   const lastInv = id => (D.invoices || []).filter(i => live(i) && !isMemo(i) && !i.from && (i.lines || []).length && (!id || i.customerId === id)).sort((a, b) => b.date.localeCompare(a.date) || String(b.ref).localeCompare(String(a.ref)))[0];
-  const fromTmpl = i => { x.lines = i.lines.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); x.less = (i.less || []).map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: l.dept || '' })); };
+  // departments are never carried over: each one is chosen by hand, starting at No budget
+  const fromTmpl = i => { x.lines = i.lines.map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: '' })); x.less = (i.less || []).map(l => ({ accountId: l.accountId, desc: l.desc || '', amount: '', dept: '' })); };
   const untouched = () => x.lines.concat(x.less).every(l => !String(l.amount || '').trim());
   let tmplFrom = null;
   if (!edit && !memo) { const t = lastInv(); if (t) { fromTmpl(t); tmplFrom = t; } }

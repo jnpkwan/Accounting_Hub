@@ -409,32 +409,53 @@ tbody tr.jrow.alt td{background:var(--mist)}
 .lockline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 24px;border-radius:12px;background:var(--sky);box-shadow:inset 4px 0 0 var(--blue);margin-bottom:24px;font-size:14px}
 .banner{background:var(--ink);color:#fff;padding:12px 24px;font:600 14px var(--display);text-align:center}
 .banner:empty{display:none}
-/* sign-in and status screens */
-.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:48px 16px;background:var(--depth);position:relative;overflow:hidden}
-.gate-ghost{position:absolute;left:50%;top:50%;width:min(860px,120vw);transform:translate(-50%,-46%);opacity:.07;filter:grayscale(1) brightness(2.2) blur(1px);pointer-events:none;user-select:none}
-.gate-wrap{position:relative;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;animation:rise .45s cubic-bezier(.4,0,.2,1)}
-.gate-wrap.wide{max-width:640px}
-.gate-logo{display:flex;justify-content:center;margin-bottom:22px}
-.gate-logo img{width:150px;height:auto}
-.gate-title{margin:0 0 30px;font:800 34px/1.15 var(--display);color:#fff;letter-spacing:-.01em;text-align:center}
-.gate-card{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:22px;padding:30px 30px 34px;box-shadow:0 24px 60px rgba(0,0,0,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff}
-.gate-card h1{font:800 22px var(--display);color:#fff;margin-bottom:10px}
-.gate-card .lead{margin:0 0 20px;color:#C9D3E3}
+/* sign-in and status screens: the People Hub's design. Deep navy with faint contour lines, the company over the
+   top, the hub's name large on the left, a frosted card on the right over a faded tree, and a footer band. */
+.gate{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 0%,#1D3260 0%,#172A52 45%,#13234A 100%);position:relative;overflow:hidden;color:#fff}
+.gate-waves{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gate-waves path{fill:none;stroke:rgba(255,255,255,.055);stroke-width:1.2}
+.gate-ghost{position:absolute;right:-8vw;bottom:-4vh;width:min(1000px,62vw);opacity:.16;filter:grayscale(1) brightness(2.2) contrast(.8);pointer-events:none;user-select:none}
+.gate-top{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;padding:30px 16px 0}
+.gate-top img{width:112px;height:auto}
+.gate-co{font:800 15px var(--display);letter-spacing:.2em;text-transform:uppercase;color:#fff;text-align:center}
+.gate-main{position:relative;flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);align-items:center;gap:56px;width:100%;max-width:1240px;margin:0 auto;padding:40px 48px 64px;animation:rise .45s cubic-bezier(.4,0,.2,1)}
+.gate-main.wide{grid-template-columns:minmax(0,1fr) minmax(0,600px)}
+.gate-title{margin:0;font:900 clamp(56px,6.1vw,104px)/.92 var(--display);letter-spacing:-.035em;color:#fff}
+.gate-sub{margin:30px 0 0;max-width:520px;font:400 clamp(19px,1.7vw,24px)/1.45 var(--body);color:#DDE5F2}
+.gate-card{width:100%;background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border:1.5px solid rgba(255,255,255,.2);border-radius:30px;padding:40px 44px 44px;box-shadow:0 30px 70px rgba(4,12,32,.45);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.gate-card h1{font:800 24px var(--display);color:#fff;margin-bottom:10px}
+.gate-card .lead{margin:0 0 20px;color:#D3DCEA;font-size:17px}
 .gate-card .lead b,.gate-card .lead code{color:#fff}
-.gate-card .field{margin-bottom:18px}
-.gate-card .field label{display:block;font:700 12px var(--display);letter-spacing:.16em;text-transform:uppercase;color:#A9B6CB;margin-bottom:8px}
-.gate-card input{height:52px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);color:#fff;font-size:17px;text-align:center;letter-spacing:.02em;transition:border-color .2s,box-shadow .2s,background .2s}
-.gate-card input::placeholder{color:rgba(255,255,255,.45)}
-.gate-card input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px rgba(34,167,73,.25);background:rgba(255,255,255,.14)}
-.gate-card input:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-box-shadow:0 0 0 40px #2A3B57 inset;caret-color:#fff}
-.gate-card .btn{width:100%;height:52px;border-radius:12px;font:800 17px var(--display);margin-top:6px}
-.gate-card .btn:not(.ghost){background:var(--grad);color:#fff;box-shadow:0 12px 28px rgba(27,77,160,.35)}
-.gate-card .btn:not(.ghost):hover,.gate-card .btn:not(.ghost):focus-visible{background:var(--green7);color:#fff;box-shadow:0 12px 28px rgba(26,113,62,.4)}
+.gate-card .field{margin-bottom:22px}
+.gate-card .field label{display:block;font:800 13px var(--display);letter-spacing:.2em;text-transform:uppercase;color:#C3CEE0;margin-bottom:12px}
+.gate-card input{height:62px;border-radius:16px;border:1.5px solid rgba(255,255,255,.2);background:rgba(255,255,255,.16);color:#fff;font-size:18px;text-align:center;letter-spacing:.02em;transition:border-color .2s,box-shadow .2s,background .2s}
+.gate-card input::placeholder{color:rgba(255,255,255,.55)}
+.gate-card input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 4px rgba(34,167,73,.28);background:rgba(255,255,255,.2)}
+.gate-card input:-webkit-autofill{-webkit-text-fill-color:#fff;-webkit-box-shadow:0 0 0 40px #3A4C70 inset;caret-color:#fff}
+.gate-card .btn{width:100%;height:62px;border-radius:16px;font:800 19px var(--display);margin-top:2px}
+.gate-card .btn:not(.ghost):not(.gate-forgot){background:linear-gradient(90deg,#5E9F5F 0%,#4F8A78 45%,#3F5FA8 100%);color:#fff;box-shadow:0 14px 30px rgba(10,24,60,.4)}
+.gate-card .btn:not(.ghost):not(.gate-forgot):hover,.gate-card .btn:not(.ghost):not(.gate-forgot):focus-visible{background:var(--green7);color:#fff}
 .gate-card .btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
 .gate-card .btn.ghost:hover,.gate-card .btn.ghost:focus-visible{background:var(--green7);box-shadow:inset 0 0 0 1.5px var(--green7)}
 .gate-card .btn + .btn{margin-top:10px}
+.gate-card .btn.gate-forgot{width:auto;height:auto;margin-top:22px;padding:11px 20px;border-radius:999px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);color:#fff;font:800 15px var(--display)}
+.gate-card .btn.gate-forgot:hover,.gate-card .btn.gate-forgot:focus-visible{background:var(--green7);box-shadow:none}
+.gate-help{margin:14px 0 0;font-size:15.5px;line-height:1.5;color:#D3DCEA}
+.gate-help[hidden]{display:none}
 .gate-card .errlist{color:#fff}
-.gate-foot{text-align:center;margin-top:30px;font:700 11px var(--display);letter-spacing:.16em;text-transform:uppercase;color:rgba(169,182,203,.75)}
+.gate-bar{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 24px;background:#131F3B;box-shadow:0 -1px 0 rgba(255,255,255,.04)}
+.gate-bar::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(90deg,#2F8F45,#6FCB6B 50%,#2F8F45);box-shadow:0 0 18px 4px rgba(76,184,92,.55)}
+.gate-bar span{font:800 13px var(--display);letter-spacing:.2em;text-transform:uppercase;color:#A9B6CB}
+.gate-bar b{font:800 17px var(--display);color:#fff}
+@media (max-width:900px){
+  .gate-main,.gate-main.wide{grid-template-columns:1fr;gap:30px;padding:30px 20px 48px;text-align:center;justify-items:center}
+  .gate-title{font-size:clamp(52px,14vw,84px)}
+  .gate-sub{margin:18px auto 0}
+  .gate-card{padding:30px 24px 32px;text-align:left}
+  .gate-ghost{width:120vw;right:-30vw;opacity:.08}
+  .gate-bar{flex-direction:column;gap:6px;padding:16px;text-align:center}
+  .gate-co{font-size:13px}
+}
 .gate-err{margin:0 0 18px;background:rgba(165,42,36,.22);border:1px solid rgba(255,140,130,.45);color:#FFD9D5;border-radius:10px;padding:10px 14px}
 .gate-err:empty{display:none}
 .errlist{max-height:46vh;overflow-y:auto;margin:0 0 20px;padding:12px 16px 12px 32px;border-radius:12px;background:var(--mist);font-size:13.5px}
@@ -948,7 +969,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.64';
+const APP_VERSION = '3.65';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -2408,12 +2429,19 @@ const allowed = n => n.kids ? n.kids.some(k => allowed(NAV.flatMap(g => g.items)
 const groupOf = id => (NAV.find(g => g.items.some(i => i.id === id)) || {}).group || '';
 const labelOf = id => NAV.flatMap(g => g.items).find(i => i.id === id).label;
 /* Screens before the books: sign-in, loading, setup, problems in the sheet. */
-const gate = (inner, wide) => `<div class="gate"><img class="gate-ghost" src="${TREE}" alt="" aria-hidden="true"><div class="gate-wrap ${wide ? 'wide' : ''}"><div class="gate-logo"><img src="${TREE}" alt="${esc(COMPANY)}" width="150" height="70"></div><h1 class="gate-title">${APP_NAME}</h1><div class="gate-card">${inner}</div><div class="gate-foot">AcaciaHBC · Authorised personnel only</div></div></div>`;
+/* the contour lines behind the sign-in screen: long curves running from the top left across to the bottom right */
+const GATE_WAVES = (() => { let d = ''; for (let i = 0; i < 46; i++) { const x = -900 + i * 62, y = -60;
+  d += `<path d="M${x} ${y} C ${x + 420} ${y + 260}, ${x + 120} ${y + 620}, ${x + 640} ${y + 900} S ${x + 1180} ${y + 1250}, ${x + 1500} ${y + 1560}"/>`; }
+  return `<svg class="gate-waves" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${d}</svg>`; })();
+const gate = (inner, wide) => `<div class="gate">${GATE_WAVES}<img class="gate-ghost" src="${TREE}" alt="" aria-hidden="true">
+  <header class="gate-top"><img src="${TREE}" alt="" width="112" height="52"><div class="gate-co">${esc(COMPANY)}</div></header>
+  <main class="gate-main ${wide ? 'wide' : ''}"><div class="gate-hero"><h1 class="gate-title">Accounting<br>Hub</h1><p class="gate-sub">Your bills, payments and reports,<br>in one place.</p></div><div class="gate-card">${inner}</div></main>
+  <footer class="gate-bar"><span>${esc(COMPANY)}</span><b>Bold. Rooted. Trusted.</b></footer></div>`;
 function gateScreen() {
   const err = `<p class="form-err gate-err" id="l-err" role="alert">${esc(S0.msg || '')}</p>`;
   switch (S0.screen) {
     case 'noconfig': return gate(`<h1>Not connected yet</h1><p class="lead">This copy of the hub doesn’t know which Google Sheet to use. Open <b>index.html</b>, find <code>PASTE_YOUR_WEB_APP_URL_HERE</code> near the top, replace it with the Apps Script web app URL, and upload the file again.</p>`);
-    case 'login': return gate(`${err}${F('l-user', 'Username', inp('l-user', '', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your username"'))}${F('l-pass', 'Password', inp('l-pass', '', 'password', 'autocomplete="current-password" placeholder="••••••••"'))}<button class="btn" id="l-btn" data-act="sign-in">Sign in →</button>`);
+    case 'login': return gate(`${err}${F('l-user', 'Username', inp('l-user', '', 'text', 'autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your username"'))}${F('l-pass', 'Password', inp('l-pass', '', 'password', 'autocomplete="current-password" placeholder="••••••••"'))}<button class="btn" id="l-btn" data-act="sign-in">Sign in →</button><button type="button" class="btn gate-forgot" data-act="forgot">Forgot your password?</button><p class="gate-help" id="l-help" hidden>Ask an admin to give you a new one (Setup, Users and Roles). Sign in with it, then choose your own with Change password at the bottom of the sidebar.</p>`);
     case 'loading': return gate(`<p class="lead" style="text-align:center">Loading the books…</p>`);
     case 'failed': return gate(`<h1>Can’t reach the books</h1><p class="lead">${esc(S0.msg)}</p><button class="btn" data-act="reload">Try again</button><button class="btn ghost" data-act="sign-out">Sign out</button>`);
     case 'setup': return isAdmin()
@@ -9099,6 +9127,7 @@ const ACT = {
   'edit-user': id => userForm(id),
   'change-password': passwordForm,
   'sign-in': signIn,
+  forgot: () => { const h = document.getElementById('l-help'); if (h) h.hidden = !h.hidden; },
   'sign-out': signOut,
   'setup-books': setupBooks,
   reload: () => loadBooks()

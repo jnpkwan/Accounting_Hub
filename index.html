@@ -166,6 +166,17 @@ img.side-logo{width:112px;max-width:112px}
 .yr select option{color:var(--ink)}
 .side-foot .who{font:700 13.5px var(--display);color:#fff}
 .side-foot .role{opacity:.6;margin-bottom:6px}
+/* who's signed in, then settings, light or dark, and log out (People Hub's layout) */
+.side-foot .me{display:flex;align-items:center;gap:14px}
+.me-av{flex:0 0 auto;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#4FA65B,#2C57A6);color:#fff;font:800 18px var(--display);letter-spacing:.02em;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.me-id{display:flex;flex-direction:column;min-width:0}
+.side-foot .me .who{font:800 16px/1.25 var(--display);overflow-wrap:anywhere}
+.side-foot .me .role{opacity:1;margin:2px 0 0;color:#AFC0DD;font:400 14px var(--body)}
+.me-acts{display:flex;gap:8px;margin:16px 0 0}
+.me-btn,.me-out{display:inline-grid;place-items:center;height:42px;border-radius:12px;background:transparent;border:1.5px solid rgba(255,255,255,.3);color:#fff;cursor:pointer;transition:background .2s,border-color .2s}
+.me-btn{width:42px;flex:0 0 auto}.me-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.me-out{flex:1;padding:0 12px;font:800 12.5px var(--display);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.me-btn:hover,.me-btn:focus-visible,.me-out:hover,.me-out:focus-visible{background:var(--green7);border-color:var(--green7);outline:none}
 .side-foot .lnk{background:none;border:0;padding:2px 0;color:rgba(255,255,255,.75);font:600 12.5px var(--display);text-align:left;cursor:pointer}
 .side-foot .lnk:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .main{padding:48px 56px 128px;min-width:0;background:var(--mist)}
@@ -1010,7 +1021,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.68';
+const APP_VERSION = '3.69';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -1259,6 +1270,8 @@ const dateWarn = (d, what) => {
 };
 const defaultDate = () => YEAR === THIS_YEAR() ? todayIso() : YEAR < THIS_YEAR() ? `${YEAR}-12-31` : `${YEAR}-01-01`;
 const QB_FROM = 'QuickBooks';
+const initialsOf = n => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
+const mySettingsTip = () => can('users.manage') ? 'Setup: users, roles and passwords' : 'Change your password';
 const fromNote = x => x.foreign ? `From the ${x.from} books` : x.from === QB_FROM ? 'Brought in from QuickBooks' : x.from ? `Carried from ${x.from}` : '';
 /* What a document brought in from QuickBooks says at the top of its view. */
 const qbLead = then => `<p class="lead">Brought in from QuickBooks: still open on ${fdate(D.switchOpening.date)}, when the hub took over. Its entry is in the opening balances. ${then}</p>`;
@@ -2500,7 +2513,7 @@ function gateScreen() {
       <div id="l-err" class="err" role="alert">${esc(S0.msg || '')}</div>
       <button class="btn block" id="l-btn" type="submit">Sign in<span class="arw" aria-hidden="true">→</span></button>
       <p class="forgot"><button type="button" id="forgotBtn" data-act="forgot">Forgot your password?</button></p>
-      <p class="lg-help" id="l-help" hidden>Ask an admin to give you a new one (Setup, Users and Roles). Sign in with it, then choose your own with Change password at the bottom of the sidebar.</p></form>`, false, true);
+      <p class="lg-help" id="l-help" hidden>Ask an admin to give you a new one (Setup, Users and Roles). Sign in with it, then choose your own with the gear at the bottom of the sidebar.</p></form>`, false, true);
     case 'loading': return gate(`<p class="lead" style="text-align:center">Loading the books…</p>`);
     case 'failed': return gate(`<h1>Can’t reach the books</h1><p class="lead">${esc(S0.msg)}</p><button class="btn" data-act="reload">Try again</button><button class="btn ghost" data-act="sign-out">Sign out</button>`);
     case 'setup': return isAdmin()
@@ -2548,8 +2561,8 @@ function render() {
         const open = navIsOpen(g);
         return `<div class="nav-group${open ? '' : ' shut'}" data-g="${esc(g.group)}"><button type="button" class="nav-head" data-act="nav-group" data-id="${esc(g.group)}" aria-expanded="${open}"><span>${g.group}</span><span class="nh-r">${navRoll(g.items)}<svg class="nh-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="nav-items"${open ? '' : ' inert'}><div>${links}</div></div></div>`;
       }).join('')}<span class="nav-ind" aria-hidden="true"></span></nav>
-      <div class="side-foot"><span class="who">${esc(ME().name)}</span><span class="role">${esc(ME().role)}</span>
-        <button class="lnk" data-act="toggle-theme" aria-pressed="${isDark() ? 'true' : 'false'}">${isDark() ? 'Light mode' : 'Dark mode'}</button><button class="lnk" data-act="change-password">Change password</button><button class="lnk" data-act="sign-out">Sign out</button>
+      <div class="side-foot"><div class="me"><span class="me-av" aria-hidden="true">${esc(initialsOf(ME().name))}</span><div class="me-id"><span class="who">${esc(ME().name)}</span><span class="role">${esc(ME().role)} access</span></div></div>
+        <div class="me-acts"><button type="button" class="me-btn" data-act="my-settings" title="${mySettingsTip()}" aria-label="${mySettingsTip()}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button type="button" class="me-btn" data-act="toggle-theme" aria-pressed="${isDark() ? 'true' : 'false'}" title="${isDark() ? 'Light mode' : 'Dark mode'}" aria-label="${isDark() ? 'Light mode' : 'Dark mode'}">${isDark() ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></svg>'}</button><button type="button" class="me-out" data-act="sign-out">Log out</button></div>
         <span class="ver" style="margin-top:8px">Version ${APP_VERSION} · ${HUB_BUILD}</span></div>
     </aside>
     <main class="main${enter ? ' enter' : ''}" id="main">${loadingInApp ? skeleton() : (yearClosed() ? `<div class="lockline"><span><b>The ${YEAR} books are closed.</b> You can look, but nothing in ${YEAR} can change.</span></div>` : '') + updateLine() + welcomeLine() + PAGES[S.page]()}</main></div>`;
@@ -7863,7 +7876,7 @@ const GUIDE_START = `
   <p>Every document opens the same way. At the top: what it is and its date, who it’s for, and its one figure (Payable, Received, Total…) in large blue. Then the facts, then the accounting entry: each account’s code in a blue tag, the credits indented under the debits, and <b>Balanced</b> on the total line when debits equal credits. Check vouchers show as the printed voucher, enlarged on screen.</p>
   <h3>Where it all lives</h3>
   <p>The hub is where you work. Every save goes straight to the company’s Google Sheet, which holds the complete books and the reports for the accounting firm. A copy of the Sheet is made every night.</p>`;
-const GUIDE_FIRST = ['<b>Change your password</b> (bottom of the sidebar) if the Admin gave you a temporary one.',
+const GUIDE_FIRST = ['<b>Change your password</b> (the gear at the bottom of the sidebar) if the Admin gave you a temporary one.',
   '<b>Check the year</b> at the top of the sidebar. Everything you see and enter is in that year’s books.',
   '<b>Cards in the dark band at the top of a page.</b> A page with more than one list (unpaid and paid bills, collections and deposits) shows a card for each with its total. Click a card to see that list; the one showing is underlined in green. A red or yellow line under the total means something there needs attention.',
   '<b>Scroll as far as you like.</b> On a computer, the page name, its buttons and its cards (as small tabs), the search and filters, and the column headings stay at the top while the rows scroll under them.',
@@ -7872,7 +7885,7 @@ const GUIDE_FIRST = ['<b>Change your password</b> (bottom of the sidebar) if the
   '<b>Hover or tap the (i)</b> beside a field for what goes in it.',
   '<b>Save means saved.</b> If a save can’t go through, the hub says why in red and points to the field. Nothing half-saves.',
   '<b>When the hub is waiting on Google, it says so</b>: a big blue panel with a spinner while the books, a report or the change log load, and “Saving to the Google Sheet…” at the top while a save goes through (the Save button reads “Saving…”). It can take up to a minute. Keep the page open.',
-  '<b>Dark mode.</b> Bottom of the sidebar: Dark mode or Light mode, kept on this computer. Printouts and the printed-voucher view stay white either way.',
+  '<b>Dark mode.</b> The moon at the bottom of the sidebar (a sun to switch back), kept on this computer. Printouts and the printed-voucher view stay white either way.',
   '<b>Red buttons undo or remove.</b> Void, Delete and Dispose are red, and so is the button that confirms them. Green means go ahead.'];
 const HELP_CLOSE = [
   ['Everything for the month is in', 'Every bill, voucher, transfer, invoice, collection and deposit dated in the month.'],
@@ -9196,6 +9209,8 @@ const ACT = {
   'sign-in': signIn,
   forgot: () => { const h = document.getElementById('l-help'); if (h) h.hidden = !h.hidden; },
   'sign-out': signOut,
+  // the gear: Setup (Users and Roles, where passwords are changed) for those who can open it; their own password for everyone else
+  'my-settings': () => { if (can('users.manage')) go('users'); else passwordForm(); },
   'setup-books': setupBooks,
   reload: () => loadBooks()
 };

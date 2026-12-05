@@ -1027,7 +1027,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.70';
+const APP_VERSION = '3.71';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -3855,7 +3855,13 @@ const jmLabel = v => { const [f, t] = jmSpan(v); if (!f) return `All of ${YEAR}`
 const jeAgainst = ids => ids.length ? `against ${ids.slice(0, 2).map(id => acctName(id)).join(', ')}${ids.length > 2 ? ` and ${ids.length - 2} more` : ''}` : '';
 function journalList() {
   const F = jeFiltered(), { docs, rows, a, run } = F;
-  if (!docs.length) return `<div class="empty"><b>Nothing matches</b>${F.q ? `Nothing has “${esc(F.q)}” with these filters. ` : ''}Try another month, account or type. <button type="button" class="btn link sm" data-act="je-clear">Clear filters</button></div>`;
+  const back0 = S.jback ? '<button type="button" class="btn ghost sm jf-back" data-act="nav" data-id="reports">← Back to Financial Reports</button>' : '';
+  if (!docs.length && a && run) { const an0 = acct(a);
+    return `<div class="jf-sum">${back0}<b>${esc(acctLabel(an0))}</b><span>${esc(jmLabel(S.jm))} · no entries in these months</span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Ref.</th><th>Payee and particulars</th><th>Line</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead><tbody>
+    <tr class="jrow jfirst rg-open"><td class="dt">${fdate(F.from ? prevDay(F.from) : `${YEAR - 1}-12-31`)}</td><td><b>Brought forward</b></td><td><span class="hint">The whole balance comes from before ${esc(jmLabel(S.jm))}. Choose All of ${YEAR} in the month box to see those entries.</span></td><td></td><td class="num"></td><td class="num"></td><td class="num"><b>${money(F.open)}</b></td></tr></tbody>
+    <tfoot><tr><td colspan="4">No entries</td><td class="num">0.00</td><td class="num">0.00</td><td class="num">${money(F.close)}</td></tr></tfoot></table></div>`; }
+  if (!docs.length) return `${back0 ? `<div class="jf-sum">${back0}</div>` : ''}<div class="empty"><b>Nothing matches</b>${F.q ? `Nothing has “${esc(F.q)}” with these filters. ` : ''}Try another month, account or type. <button type="button" class="btn link sm" data-act="je-clear">Clear filters</button></div>`;
   const an = a ? acct(a) : null, side = an && F.sign < 0 ? 'credit' : 'debit';
   const clear = '<button type="button" class="btn link sm" data-act="je-clear">Clear filters</button>';
   const back = S.jback ? '<button type="button" class="btn ghost sm jf-back" data-act="nav" data-id="reports">← Back to Financial Reports</button>' : '';
@@ -9123,8 +9129,10 @@ const ACT = {
   'je-clear': () => { Object.assign(S, { q: '', jm: '', ja: '', jt: '' }); refreshMain(); },
   // from Financial Reports: that account's entries for the months the report covers, with the running balance
   'rp-drill': code => { const a = D.accounts.find(x => x.code === code); if (!a) return;
-    const ms = rpMonths(rpState()).filter(([y]) => y === YEAR); if (!ms.length) return;
-    const ym = ([y, m]) => `${y}-${String(m).padStart(2, '0')}`, f = ym(ms[0]), t = ym(ms[ms.length - 1]);
+    const r = rpState(), ms = rpMonths(r).filter(([y]) => y === YEAR); if (!ms.length) return;
+    // the trial balance and balance sheet show balances on a day, so their breakdown runs from the start of the year to
+    // that day; the income statement and cash flows show a period, so theirs is that period
+    const ym = ([y, m]) => `${y}-${String(m).padStart(2, '0')}`, f = r.kind === 'tb' || r.kind === 'bs' ? `${YEAR}-01` : ym(ms[0]), t = ym(ms[ms.length - 1]);
     go('journal'); Object.assign(S, { ja: a.id, jm: f === t ? f : `${f}..${t}`, jt: '', q: '', jback: true }); refreshMain(); },
   'je-xlsx': () => canExport() ? jeXlsx() : noExport(),
   'rg-xlsx': () => canExport() ? regXlsx(S.rb) : noExport(),

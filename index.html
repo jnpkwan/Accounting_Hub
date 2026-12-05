@@ -652,6 +652,12 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .sb-n.done{background:var(--green7)}.sb-n.wait{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 2px var(--silver)}
 .sb-main{flex:1;min-width:0}.sb-main h2{margin:6px 0 8px}.sb-lead{font-size:17px;margin:0 0 6px}
 .sb-tbl{table-layout:fixed}.sb-tbl th{white-space:normal}.sb-sub{display:block!important;margin:2px 0 0!important}.qb-tbl td.nw{white-space:nowrap}.sb-tbl td:last-child{text-align:right}.sb-tbl td:last-child .btn{white-space:nowrap}
+.rp tr.rp-click{cursor:pointer}
+.rp tr.rp-click:hover td{background:var(--sky)}
+.rp-lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.rp tr.rp-click:hover .rp-lnk,.rp-lnk:focus-visible{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.rp-cap .rp-tip{margin-left:auto;font-size:14px;color:var(--muted)}
+.jf-back{margin-right:14px}
 .sb-acts{display:flex;flex-wrap:wrap;gap:12px}.ob-pre{margin:0 0 16px;padding:14px 18px;border-radius:12px;background:#FFF6D6;box-shadow:inset 4px 0 0 #FFC62E;font-size:15.5px}.ob-pre ul{margin:6px 0 0;padding-left:20px}.ob-pre li{margin:3px 0}
 .tb-tbl tr.tb-need td{background:#FFF6D6}.tb-tbl select{max-width:360px}.tb-off{color:#B3261E}.qb-sum .ok{color:var(--green7);font-weight:700}
 .sb-tie{display:flex;align-items:flex-start;gap:8px;margin:3px 0;font-size:14px;line-height:1.35}.sb-tie .pill{flex:0 0 auto}
@@ -1021,7 +1027,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.69';
+const APP_VERSION = '3.70';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -3812,12 +3818,12 @@ function entryRef(d, { link = false, label = true } = {}) {
    balance from the balance brought forward, so it can be held against the trial balance or a statement line by line. */
 function journalPage() {
   if (!journal().length) return pageHead('journal', '') + '<div class="empty"><b>No entries yet</b>An entry appears here as soon as a bill or voucher is saved.</div>';
-  const all = journal(), used = [...new Set(all.flatMap(d => d.lines.map(l => l.acct)))].map(acct).filter(Boolean).sort((a, b) => String(a.code || a.name).localeCompare(String(b.code || b.name)));
+  const all = journal(), used = [...new Set(all.flatMap(d => d.lines.map(l => l.acct)).concat(S.ja ? [S.ja] : []))].map(acct).filter(Boolean).sort((a, b) => String(a.code || a.name).localeCompare(String(b.code || b.name)));
   const ms = [...new Set(all.map(d => d.date.slice(0, 7)))].filter(m => m.startsWith(String(YEAR))).sort();
   const types = [...new Set(all.map(d => d.src.replace(/Void$/, '')))].filter(k => SOURCES[k]).sort((a, b) => SOURCES[a].label.localeCompare(SOURCES[b].label));
   return pageHead('journal', '', canExport() ? btn('je-xlsx', 'Download Excel', 'ghost') : '')
     + `<div class="toolbar jf"><input id="q" type="search" placeholder="Search ref., name, particulars or amount" value="${esc(S.q)}" aria-label="Search entries">
-      <select id="jm" aria-label="Month">${opt('', `All of ${YEAR}`, S.jm)}${ms.map(m => opt(m, monthLabel(m), S.jm)).join('')}</select>
+      <select id="jm" aria-label="Month">${opt('', `All of ${YEAR}`, S.jm)}${S.jm && S.jm.includes('..') ? opt(S.jm, jmLabel(S.jm), S.jm) : ''}${ms.map(m => opt(m, monthLabel(m), S.jm)).join('')}</select>
       <select id="ja" aria-label="Account" class="jf-acct">${opt('', 'All accounts', S.ja)}${used.map(a => opt(a.id, acctLabel(a), S.ja)).join('')}</select>
       <select id="jt" aria-label="Document type">${opt('', 'All documents', S.jt)}${types.map(k => opt(k, SOURCES[k].label + 's', S.jt)).join('')}${opt('void', 'Voids only', S.jt)}</select>
 </div><div id="list">${journalList()}</div>`;
@@ -3830,7 +3836,7 @@ const matchAll = (q, hay, amts) => String(q || '').toLowerCase().split(/\s+/).fi
 /* The entries and lines the filters leave, and the running balance when it can be shown. */
 function jeFiltered() {
   const all = journal(), q = S.q.trim(), a = S.ja && acct(S.ja) ? S.ja : '';
-  const from = S.jm ? `${S.jm}-01` : '', to = S.jm ? eom(S.jm) : '';
+  const [jf, jt2] = jmSpan(S.jm), from = jf ? `${jf}-01` : '', to = jt2 ? eom(jt2) : '';
   const docs = all.filter(d => (!from || (d.date >= from && d.date <= to))
     && (!S.jt || (S.jt === 'void' ? isVoidSrc(d.src) : d.src.replace(/Void$/, '') === S.jt))
     && (!a || d.lines.some(l => l.acct === a))
@@ -3843,13 +3849,17 @@ function jeFiltered() {
   const ls = rows.flatMap(r => r.lines.map(x => x.l));
   return { all, docs, rows, a, sign, run, open, close: bal, from, to, q, dr: round2(sum(ls.map(l => l.dr || 0))), cr: round2(sum(ls.map(l => l.cr || 0))) };
 }
+/* The month filter is one month (2026-09) or, coming from a report, a run of months (2026-07..2026-09). */
+const jmSpan = v => !v ? ['', ''] : v.includes('..') ? v.split('..') : [v, v];
+const jmLabel = v => { const [f, t] = jmSpan(v); if (!f) return `All of ${YEAR}`; if (f === t) return monthLabel(f); const [y1, m1] = f.split('-').map(Number), [, m2] = t.split('-').map(Number); return `${MON3[m1 - 1]}–${MON3[m2 - 1]} ${y1}`; };
 const jeAgainst = ids => ids.length ? `against ${ids.slice(0, 2).map(id => acctName(id)).join(', ')}${ids.length > 2 ? ` and ${ids.length - 2} more` : ''}` : '';
 function journalList() {
   const F = jeFiltered(), { docs, rows, a, run } = F;
   if (!docs.length) return `<div class="empty"><b>Nothing matches</b>${F.q ? `Nothing has “${esc(F.q)}” with these filters. ` : ''}Try another month, account or type. <button type="button" class="btn link sm" data-act="je-clear">Clear filters</button></div>`;
   const an = a ? acct(a) : null, side = an && F.sign < 0 ? 'credit' : 'debit';
   const clear = '<button type="button" class="btn link sm" data-act="je-clear">Clear filters</button>';
-  const head = a ? `<div class="jf-sum"><b>${esc(acctLabel(an))}</b><span>${S.jm ? esc(monthLabel(S.jm)) : `All of ${YEAR}`} · ${docs.length.toLocaleString('en-US')} entr${docs.length === 1 ? 'y' : 'ies'}${run ? ` · balance shown as a ${side} balance` : ' · the running balance shows when only the month and account are chosen'}</span>${clear}</div>`
+  const back = S.jback ? '<button type="button" class="btn ghost sm jf-back" data-act="nav" data-id="reports">← Back to Financial Reports</button>' : '';
+  const head = a ? `<div class="jf-sum">${back}<b>${esc(acctLabel(an))}</b><span>${esc(jmLabel(S.jm))} · ${docs.length.toLocaleString('en-US')} entr${docs.length === 1 ? 'y' : 'ies'}${run ? ` · balance shown as a ${side} balance` : ' · the running balance shows when only the month and account are chosen'}</span>${clear}</div>`
     : S.q || S.jm || S.jt ? `<div class="jf-sum"><span>Showing ${docs.length.toLocaleString('en-US')} of ${F.all.length.toLocaleString('en-US')} entries</span>${clear}</div>` : '';
   const body = (run ? `<tr class="jrow jfirst rg-open"><td class="dt">${fdate(F.from ? prevDay(F.from) : `${YEAR - 1}-12-31`)}</td><td><b>Brought forward</b></td><td><span class="hint">${F.from ? 'Balance at the end of the day' : `Closing balance of the ${YEAR - 1} books`}</span></td><td></td><td class="num"></td><td class="num"></td><td class="num"><b>${money(F.open)}</b></td></tr>` : '')
     + chunked(rows.map((r, di) => [r, di]), ([r, di]) => r.lines.map((x, i) => { const l = x.l, d = r.d; return `<tr class="jrow ${i === 0 ? 'jfirst' : ''} ${di % 2 ? 'alt' : ''}">
@@ -3870,7 +3880,7 @@ function jeXlsx() {
   const serial = d => { const [y, m, dd] = d.split('-').map(Number); return Math.round((Date.UTC(y, m - 1, dd) - Date.UTC(1899, 11, 30)) / 864e5); };
   const cell = (c, v, st) => v === '' || v == null ? (st ? `<c r="${colL(c)}${n}" s="${st}"/>` : '') : typeof v === 'number' ? `<c r="${colL(c)}${n}" s="${st || 0}"><v>${Math.round(v * 100) / 100}</v></c>` : `<c r="${colL(c)}${n}" s="${st || 0}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
   const row = (cells, ht) => { n++; out.push(`<row r="${n}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells.map(([v, st], i) => cell(i + 1, v, st)).join('')}</row>`); };
-  const what = [S.jm ? monthLabel(S.jm) : `All of ${YEAR}`, an && acctLabel(an), S.jt && (S.jt === 'void' ? 'Voids only' : SOURCES[S.jt].label + 's'), F.q && `Search: ${F.q}`].filter(Boolean).join(' · ');
+  const what = [jmLabel(S.jm), an && acctLabel(an), S.jt && (S.jt === 'void' ? 'Voids only' : SOURCES[S.jt].label + 's'), F.q && `Search: ${F.q}`].filter(Boolean).join(' · ');
   row([[co, 1]], 20); row([['Entries', 2]], 18); row([[what, 3]]); row([[`Prepared by the Accounting Hub on ${DATE_FMT.format(new Date())}.`, 3]]); row([]);
   const hd = [['Date', 4], ['Ref.', 4], ['Document', 4], ['Name', 4], ['Particulars', 4], ['Account', 4], ['Line', 4], ['Debit', 5], ['Credit', 5]].concat(F.run ? [['Balance', 5]] : []);
   const head = n + 1; row(hd, 22);
@@ -3883,7 +3893,7 @@ function jeXlsx() {
 <sheetFormatPr defaultRowHeight="15"/><cols>${w.slice(0, F.run ? 10 : 9).map((v, i) => `<col min="${i + 1}" max="${i + 1}" width="${v}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${out.join('')}</sheetData><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
 <pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L&amp;"Arial"&amp;8${x(co)} · Entries&amp;R&amp;"Arial"&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
-  xlDownload('Entries', head, sheet, `${co.replace(/[^\w.-]+/g, '_')}_Entries_${(S.jm || String(YEAR))}${an ? '_' + String(an.code || an.name).replace(/[^\w.-]+/g, '_') : ''}.xlsx`);
+  xlDownload('Entries', head, sheet, `${co.replace(/[^\w.-]+/g, '_')}_Entries_${(S.jm || String(YEAR)).replace('..', '_to_')}${an ? '_' + String(an.code || an.name).replace(/[^\w.-]+/g, '_') : ''}.xlsx`);
   toast('Entries downloaded');
 }
 
@@ -4020,7 +4030,7 @@ const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const lastMonth = () => YEAR === THIS_YEAR() ? TODAY().getMonth() + 1 : 12;
 function rpState() {
-  if (!S.rp || S.rp.year !== YEAR) { const m = lastMonth(); S.rp = { year: YEAR, kind: (S.rp || {}).kind || 'is', per: (S.rp || {}).per || 'month', cmp: (S.rp || {}).cmp || 'prev', m, q: Math.ceil(m / 3), from: 1, to: m }; }
+  if (!S.rp || S.rp.year !== YEAR) { const m = lastMonth(); S.rp = { year: YEAR, kind: (S.rp || {}).kind || 'is', per: (S.rp || {}).per || 'month', cmp: (S.rp || {}).cmp || 'none', m, q: Math.ceil(m / 3), from: 1, to: m }; }
   return S.rp;
 }
 /* The months a choice covers, as [year, month] pairs. */
@@ -4214,7 +4224,9 @@ function rpTable(R) {
   const body = R.rows.map(row => {
     if (row.kind === 'band') return `<tr class="rp-band"><td colspan="${cols.length + 2}">${esc(row.label)}</td></tr>`;
     if (row.kind === 'head') return `<tr class="rp-head"><td class="rp-code"></td><td colspan="${cols.length + 1}">${esc(row.label)}</td></tr>`;
-    return `<tr class="rp-${row.kind}"><td class="rp-code">${esc(row.code)}</td><td>${esc(row.label)}</td>${rpCells(R, row).map((v, i) => `<td class="num">${rpFmt(v, i === pctCol)}</td>`).join('')}</tr>`;
+    // an account's row opens its entries for the period on screen (All Entries, that account, those months)
+    const drill = row.kind === 'acct' && row.code && !R.fixed && D.accounts.some(a => a.code === row.code);
+    return `<tr class="rp-${row.kind}${drill ? ' rp-click' : ''}"${drill ? ` data-act="rp-drill" data-id="${esc(row.code)}" title="See the entries behind ${esc(row.code)}"` : ''}><td class="rp-code">${esc(row.code)}</td><td>${drill ? `<button type="button" class="rp-lnk" data-act="rp-drill" data-id="${esc(row.code)}">${esc(row.label)}</button>` : esc(row.label)}</td>${rpCells(R, row).map((v, i) => `<td class="num">${rpFmt(v, i === pctCol)}</td>`).join('')}</tr>`;
   }).join('');
   const foot = R.tb ? `<tfoot><tr class="rp-grand"><td></td><td>Total</td>${R.tb.flatMap(t => t ? [t.dr, t.cr] : [null, null]).map(v => `<td class="num">${rpFmt(v)}</td>`).join('')}</tr></tfoot>` : '';
   return `<table class="rp"><thead><tr><th style="width:84px">${R.fixed ? '' : 'Code'}</th><th>${R.tb ? 'Account' : ''}</th>${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>${foot}</table>`;
@@ -4236,7 +4248,7 @@ function reportBody() {
   if (REP.err) return `<div class="empty"><b>Couldn’t get the figures</b>${esc(REP.err)} ${btn('rp-retry', 'Try again', 'sm')}</div>`;
   if (REP.d !== D || REP.year !== YEAR) { rpLoad(); return `${waitPanel('Loading the report…', 'Getting the figures from the Google Sheet. This can take up to a minute, especially the first time. Keep this page open; the report appears here by itself.')}<div class="skel-table rp-skel">${'<div class="skel-row"></div>'.repeat(8)}</div>`; }
   const R = rpBuild(r), miss = rpMissing(R);
-  return `<div class="rp-cap"><span class="rp-eye">${esc(rpTitle(r))}</span><b>${esc(rpLabel(R.cur, R.asOf))}</b>${R.cmp ? `<span>compared with ${esc(rpLabel(R.cmp, R.asOf))}</span>` : ''}</div>
+  return `<div class="rp-cap"><span class="rp-eye">${esc(rpTitle(r))}</span><b>${esc(rpLabel(R.cur, R.asOf))}</b>${R.cmp ? `<span>compared with ${esc(rpLabel(R.cmp, R.asOf))}</span>` : ''}${R.fixed ? '' : '<span class="rp-tip">Click an account to see its entries.</span>'}</div>
     <div class="tbl-wrap rp-wrap">${rpTable(R)}</div>
     ${miss.length ? `<p class="hint" style="margin-top:12px">No ${miss.join(' or ')} books in the Google Sheet, so that column shows a dash.</p>` : ''}
     ${R.rows.some(x => x.kind === 'note') ? '<p class="warnline" style="margin-top:12px">The balance sheet doesn’t balance. Report it before saving anything else.</p>' : ''}`;
@@ -7776,8 +7788,9 @@ const GUIDE = {
     when: 'At month end after closing, and whenever the owners ask how the company is doing.',
     steps: [
       ['Pick a report', 'Income Statement: did the company make money? Balance Sheet: what it owns and owes on a day. Cash Flows: where the cash came from and went. Changes in Equity: what happened to the owners’ share. Trial Balance: every account’s balance, for the accountant.'],
-      ['Pick a period, and what to compare with', 'A month, a quarter, the year so far, or a range; against the period before or the same period last year.'],
+      ['Pick a period, and what to compare with', 'A month, a quarter, the year so far, or a range. It starts with no comparison; choose the period before or the same period last year to see them side by side.'],
       ['Wait for it', 'The figures come from the Google Sheet. A blue panel says it’s loading; it can take up to a minute, especially the first time. Keep the page open.'],
+      ['See what makes up a figure', 'Click any account. All Entries opens with that account and the report’s months: the balance brought forward, every entry with what it was booked against, and the running balance, which ends on the report’s figure. Click an entry’s number to open it. Download Excel gives the accounting firm the same list. Back to Financial Reports returns.'],
       ['Download Excel or Print', 'For the accountant or the owners. Admins and Approvers only.']
     ],
     book: null,
@@ -9055,7 +9068,7 @@ const go = (page, fromHistory) => {
   document.body.classList.remove('nav-open');
   const changed = page !== S.page;
   { const g = NAV.find(x => x.items.some(n => n.id === page)); if (g && NAV_OPEN && !NAV_OPEN.has(g.group)) navKeep(g.group, true); }
-  S.page = page; S.q = ''; S.cr = ''; S.rb = ''; if (changed) Object.assign(S, { jm: '', ja: '', jt: '' }); if (page === 'log' && LOG.rows) LOG.rows = null;
+  S.page = page; S.q = ''; S.cr = ''; S.rb = ''; if (changed) Object.assign(S, { jm: '', ja: '', jt: '', jback: false }); if (page === 'log' && LOG.rows) LOG.rows = null;
   S.enter = changed; render(); if (changed) window.scrollTo(0, 0);
   if (!fromHistory && changed) histPage();
 };
@@ -9108,6 +9121,11 @@ const ACT = {
   'rg-back': () => { S.rb = ''; S.q = ''; S.rgf = ''; refreshMain(); },
   'rg-print': () => canExport() ? regPrint(S.rb) : noExport(),
   'je-clear': () => { Object.assign(S, { q: '', jm: '', ja: '', jt: '' }); refreshMain(); },
+  // from Financial Reports: that account's entries for the months the report covers, with the running balance
+  'rp-drill': code => { const a = D.accounts.find(x => x.code === code); if (!a) return;
+    const ms = rpMonths(rpState()).filter(([y]) => y === YEAR); if (!ms.length) return;
+    const ym = ([y, m]) => `${y}-${String(m).padStart(2, '0')}`, f = ym(ms[0]), t = ym(ms[ms.length - 1]);
+    go('journal'); Object.assign(S, { ja: a.id, jm: f === t ? f : `${f}..${t}`, jt: '', q: '', jback: true }); refreshMain(); },
   'je-xlsx': () => canExport() ? jeXlsx() : noExport(),
   'rg-xlsx': () => canExport() ? regXlsx(S.rb) : noExport(),
   'rg-clear': () => { S.q = ''; S.rgf = ''; refreshMain(); },

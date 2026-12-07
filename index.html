@@ -652,6 +652,14 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .sb-n.done{background:var(--green7)}.sb-n.wait{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 2px var(--silver)}
 .sb-main{flex:1;min-width:0}.sb-main h2{margin:6px 0 8px}.sb-lead{font-size:17px;margin:0 0 6px}
 .sb-tbl{table-layout:fixed}.sb-tbl th{white-space:normal}.sb-sub{display:block!important;margin:2px 0 0!important}.qb-tbl td.nw{white-space:nowrap}.sb-tbl td:last-child{text-align:right}.sb-tbl td:last-child .btn{white-space:nowrap}
+/* a shipment's view: fixed widths and wrapping text, so long broker memos never push it sideways */
+.ship-tbl{table-layout:fixed;width:100%}
+.ship-tbl td,.ship-tbl th{overflow-wrap:anywhere;white-space:normal}
+.ship-tbl td.dt{white-space:nowrap}
+.ship-tbl td .sub{display:block;margin:2px 0 0}
+.ship-tbl tr.ship-acct td{background:var(--sky);font-weight:700;padding-top:10px;padding-bottom:10px}
+.ship-tbl td.ship-out{color:var(--muted)}
+.ship-tbl td.ac{line-height:1.35}
 .rp tr.rp-click{cursor:pointer}
 .rp tr.rp-click:hover td{background:var(--sky)}
 .rp-lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
@@ -1027,7 +1035,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.71';
+const APP_VERSION = '3.72';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -6763,16 +6771,37 @@ function shipmentForm(id) {
     return save('saveShipment', () => { const rec = { no, desc, notes: document.getElementById('sh-notes').value.trim() }; if (s) Object.assign(shipmentOf(id), rec); else D.shipments.push({ id: nextId('s'), ...rec }); }, () => toast(`Shipment ${no} saved`));
   }, 'Save');
 }
+/* A shipment, read top to bottom: the header (what's still in transit), then the costs by account (booked, moved
+   into inventory, left), then every entry under its account, then the receipts. Fixed column widths and wrapping
+   text, so it never scrolls sideways however long a broker's memo is. */
 function viewShipment(id) {
   const r = shipmentRow(shipmentOf(id)), docs = journal().filter(d => d.lines.some(l => l.tag === id));
   const extra = [canBooks('inventory.edit') && `<button class="btn link" data-act="edit-shipment" data-id="${id}">Edit</button>`, canBooks('inventory.edit') && r.st === 'In transit' && `<button class="btn" data-act="receive" data-id="${id}">Receive</button>`,
     canBooks('inventory.edit') && r.st === 'Cost difference' && `<button class="btn" data-act="clear-diff" data-id="${id}">Clear difference</button>`].filter(Boolean).join('');
-  const before = (D.tagsBefore || {})[id];
-  openModal(`Shipment ${esc(r.s.no)}`, `<p class="lead">${esc(r.s.desc)}${r.s.notes ? ` · ${esc(r.s.notes)}` : ''}</p>
-    <div class="tbl-wrap"><table class="compact"><thead><tr><th>Date</th><th>Document</th><th>For</th><th class="num">In</th><th class="num">Out</th></tr></thead><tbody>
-      ${before ? `<tr><td></td><td>Earlier years’ books</td><td>Net, not yet closed</td><td class="num">${before > 0 ? money(before) : ''}</td><td class="num">${before < 0 ? money(-before) : ''}</td></tr>` : ''}
-      ${docs.map(d => d.lines.filter(l => l.tag === id).map(l => `<tr><td class="dt">${fdate(d.date)}</td><td><b>${esc(d.ref)}</b><span class="sub">${esc(SOURCES[d.src].label)}</span></td><td>${esc(d.contact || '')}<span class="sub">${esc([acctName(l.acct), l.memo || d.memo || ''].filter(Boolean).join(' · '))}</span></td><td class="num">${l.dr ? money(l.dr) : ''}</td><td class="num">${l.cr ? money(l.cr) : ''}</td></tr>`).join('')).join('')}
-    </tbody><tfoot><tr><td colspan="3">In transit now</td><td class="num" colspan="2">${peso(r.left)}</td></tr></tfoot></table></div>
+  const before = (D.tagsBefore || {})[id], beforeBy = {};
+  Object.entries(D.tagAcctsBefore || {}).forEach(([k, n]) => { const [a, t] = k.split('|'); if (t === id) beforeBy[a] = round2((beforeBy[a] || 0) + n); });
+  // every tagged line, by account; a receipt or a cleared difference is what moved the cost into inventory
+  const by = {};
+  docs.forEach(d => d.lines.filter(l => l.tag === id).forEach(l => { (by[l.acct] = by[l.acct] || []).push({ d, l, out: d.src.replace(/Void$/, '') === 'rc' }); }));
+  Object.keys(beforeBy).forEach(a => { by[a] = by[a] || []; });
+  const ids = sortAccounts(Object.keys(by).map(acct).filter(Boolean)).map(a => a.id);
+  const sumBy = (a, f) => round2(sum(by[a].filter(f).map(x => (x.l.dr || 0) - (x.l.cr || 0))));
+  const rows = ids.map(a => ({ a, booked: round2((beforeBy[a] || 0) + sumBy(a, x => !x.out)), moved: round2(-sumBy(a, x => x.out)), left: round2((beforeBy[a] || 0) + sumBy(a, () => true)) }));
+  const tot = k => round2(sum(rows.map(x => x[k])));
+  const summary = `<p class="dv-sect">By account</p><div class="tbl-wrap"><table class="ship-tbl"><colgroup><col><col style="width:18%"><col style="width:18%"><col style="width:16%"></colgroup>
+    <thead><tr><th>Account</th><th class="num">Costs booked</th><th class="num">Moved to inventory</th><th class="num">In transit</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td class="ac">${acctChip(x.a)}</td><td class="num">${money(x.booked)}</td><td class="num">${x.moved ? money(x.moved) : '–'}</td><td class="num"><b>${money(x.left)}</b></td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Total</td><td class="num">${money(tot('booked'))}</td><td class="num">${money(tot('moved'))}</td><td class="num">${peso(r.left)}</td></tr></tfoot></table></div>`;
+  const lines = `<p class="dv-sect" style="margin-top:22px">Entries, by account</p><div class="tbl-wrap"><table class="ship-tbl ship-lines"><colgroup><col style="width:15%"><col style="width:20%"><col><col style="width:15%"></colgroup>
+    <thead><tr><th>Date</th><th>Document</th><th>Payee and particulars</th><th class="num">Amount</th></tr></thead><tbody>
+    ${ids.map(a => `<tr class="ship-acct"><td colspan="3" class="ac">${acctChip(a)}</td><td class="num">${money((rows.find(x => x.a === a) || {}).left || 0)}</td></tr>
+      ${beforeBy[a] ? `<tr><td></td><td>Earlier years’ books</td><td><span class="sub">Net, not yet closed</span></td><td class="num">${money(beforeBy[a])}</td></tr>` : ''}
+      ${by[a].map(({ d, l, out }) => `<tr><td class="dt">${fdate(d.date)}</td><td><b>${esc(String(d.ref).replace(/ void$/, ''))}</b><span class="sub">${esc((SOURCES[d.src] || {}).label || '')}</span></td>
+        <td>${esc(d.contact || '')}<span class="sub">${esc(l.memo || d.memo || '')}</span></td><td class="num ${out || l.cr ? 'ship-out' : ''}">${l.dr ? money(l.dr) : `(${money(l.cr)})`}</td></tr>`).join('')}`).join('')}
+    ${before && !Object.keys(beforeBy).length ? `<tr><td></td><td>Earlier years’ books</td><td><span class="sub">Net, not yet closed</span></td><td class="num">${money(before)}</td></tr>` : ''}
+    </tbody></table></div><p class="hint" style="margin-top:8px">Amounts in brackets left the shipment: moved into inventory on a receipt, or taken off by a credit.</p>`;
+  openModal(`Shipment ${esc(r.s.no)}`, `${dvHero({ eye: `Shipment · ${esc(r.st)}`, title: r.s.desc || r.s.no, meta: `No. <b>${esc(r.s.no)}</b>${r.s.notes ? ` · ${esc(r.s.notes)}` : ''}`, label: 'In transit now', amount: peso(r.left) })}
+    ${ids.length ? summary + lines : '<p class="lead">No costs have been charged to this shipment yet.</p>'}
     ${receiptsOf(id).length ? `<p class="dv-sect" style="margin-top:20px">Receipts</p>${table([{ h: 'No.', k: j => `<b>${esc(j.no)}</b><span class="sub">${fdate(j.date)}</span>` }, { h: 'Memo', k: j => esc(j.memo) }, { h: 'Amount', num: 1, k: j => money(j.amount) }, { h: 'Status', k: j => j.status === 'void' ? pill('Void') : '' }, { h: '', k: j => rowActs([['view-receipt', j.id, 'View']]) }], receiptsOf(id), '', '', j => j.status === 'void' ? 'void' : '')}` : ''}`,
     null, '', { size: 'wide', extra });
 }

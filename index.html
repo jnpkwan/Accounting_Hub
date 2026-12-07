@@ -653,6 +653,16 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .sb-main{flex:1;min-width:0}.sb-main h2{margin:6px 0 8px}.sb-lead{font-size:17px;margin:0 0 6px}
 .sb-tbl{table-layout:fixed}.sb-tbl th{white-space:normal}.sb-sub{display:block!important;margin:2px 0 0!important}.qb-tbl td.nw{white-space:nowrap}.sb-tbl td:last-child{text-align:right}.sb-tbl td:last-child .btn{white-space:nowrap}
 /* a shipment's view: fixed widths and wrapping text, so long broker memos never push it sideways */
+.ship-list{table-layout:fixed;width:100%}
+.ship-list td:not(.num){white-space:normal;overflow-wrap:anywhere}
+.ship-list td.num{white-space:nowrap}.ship-list td.num .sub{display:block;margin-top:3px;font-size:13px}
+.ship-list td .sl-no{white-space:normal!important}
+.ship-list tr.ship-row{cursor:pointer}.ship-list tr.ship-row:hover td{background:var(--sky)}
+.tbl-wrap .ship-list td:not(.num)>.sub{display:block;margin:3px 0 0}
+.ship-list .sl-no{word-break:break-all}
+.sl-ac{display:block;font-size:13.5px;line-height:1.35;color:var(--ink)}.sl-ac+.sl-ac{margin-top:3px}
+.sl-ac b{color:var(--blue);font-weight:700}
+@media (max-width:760px){.ship-list{table-layout:auto}.ship-list colgroup{display:none}}
 .ship-tbl{table-layout:fixed;width:100%}
 .ship-tbl td,.ship-tbl th{overflow-wrap:anywhere;white-space:normal}
 .ship-tbl td.dt{white-space:nowrap}
@@ -1035,7 +1045,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.73';
+const APP_VERSION = '3.74';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */
@@ -6750,14 +6760,22 @@ function shipmentList() {
   if (!all.length) return `<div class="empty"><b>No shipments yet</b>${canBooks('inventory.edit') ? `Add a shipment when it’s ordered, so its bills can be charged to it. ${btn('new-shipment', 'New shipment', 'sm')}` : ''}</div>`;
   const q = S.q.toLowerCase().trim();
   const rows = all.map(shipmentRow).filter(r => (!q || [r.s.no, r.s.desc, r.s.notes].some(x => String(x || '').toLowerCase().includes(q))) && (S.sf === 'all' || r.st !== 'Received')).sort((a, b) => b.s.no.localeCompare(a.s.no));
+  // the accounts each shipment's costs went to, from its tagged lines (receipts and clearing excluded)
+  const used = {};
+  journal().forEach(d => { if (d.src.replace(/Void$/, '') === 'rc') return; d.lines.forEach(l => { if (l.tag && isTransit(l.acct)) (used[l.tag] = used[l.tag] || new Set()).add(l.acct); }); });
+  const short = id => { const a = acct(id); return a ? `<span class="sl-ac"><b>${esc(a.code || '')}</b> ${esc(a.name.replace(/^Goods in Transit\s*-\s*/i, ''))}</span>` : ''; };
+  // fixed column widths, and long shipment numbers wrap, so the list never scrolls sideways
   return table([
-    { h: 'Shipment', k: r => `<b>${esc(r.s.no)}</b><span class="sub">${esc(r.s.desc)}</span>` },
-    { h: 'Costs booked', num: 1, k: r => money(r.costs) },
-    { h: 'Received at landed cost', num: 1, k: r => r.received ? `${money(r.received)}${r.last ? `<span class="sub">${fdate(r.last)}</span>` : ''}` : '' },
-    { h: 'In transit', num: 1, k: r => `<b>${peso(r.left)}</b>` },
+    { h: 'Shipment', k: r => `<b class="sl-no">${esc(r.s.no)}</b><span class="sub">${esc(r.s.desc)}</span>` },
+    { h: 'Accounts used', k: r => used[r.s.id] ? sortAccounts([...used[r.s.id]].map(acct).filter(Boolean)).map(a => short(a.id)).join('') : '<span class="hint">None yet</span>' },
+    // what's still in transit, with what was booked and what has been received under it
+    { h: 'In transit', num: 1, k: r => `<b>${peso(r.left)}</b><span class="sub">Booked ${money(r.costs)}</span>${r.received ? `<span class="sub">Received ${money(r.received)}${r.last ? ` · ${fdate(r.last)}` : ''}</span>` : ''}` },
     { h: 'Status', k: r => pill(r.st) },
     { h: '', k: r => rowActs([['view-shipment', r.s.id, 'View']]) }
-  ], rows, 'No shipments match.', `<tfoot><tr><td>${rows.length} shipment${rows.length === 1 ? '' : 's'}</td><td class="num">${money(sum(rows.map(r => r.costs)))}</td><td class="num">${money(sum(rows.map(r => r.received)))}</td><td class="num">${peso(sum(rows.map(r => r.left)))}</td><td></td><td></td></tr></tfoot>`);
+  ], rows, 'No shipments match.', `<tfoot><tr><td>${rows.length} shipment${rows.length === 1 ? '' : 's'}</td><td></td><td class="num"><b>${peso(sum(rows.map(r => r.left)))}</b><span class="sub">Booked ${money(sum(rows.map(r => r.costs)))}${sum(rows.map(r => r.received)) ? ` · received ${money(sum(rows.map(r => r.received)))}` : ''}</span></td><td></td><td></td></tr></tfoot>`
+    // a click anywhere on a row opens the shipment, like View (opening it changes nothing)
+    , r => `ship-row" data-act="view-shipment" data-id="${esc(r.s.id)}" title="Open shipment ${esc(r.s.no)}`)
+    .replace('<table>', '<table class="ship-list"><colgroup><col style="width:30%"><col style="width:29%"><col style="width:18%"><col style="width:15%"><col style="width:8%"></colgroup>');
 }
 function shipmentForm(id) {
   const s = id ? shipmentOf(id) : null;

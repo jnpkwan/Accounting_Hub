@@ -656,7 +656,7 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .ship-tbl{table-layout:fixed;width:100%}
 .ship-tbl td,.ship-tbl th{overflow-wrap:anywhere;white-space:normal}
 .ship-tbl td.dt{white-space:nowrap}
-.ship-tbl td .sub{display:block;margin:2px 0 0}
+.tbl-wrap .ship-tbl td:not(.num)>.sub{display:block;margin:2px 0 0}
 .ship-tbl tr.ship-acct td{background:var(--sky);font-weight:700;padding-top:10px;padding-bottom:10px}
 .ship-tbl td.ship-out{color:var(--muted)}
 .ship-tbl td.ac{line-height:1.35}
@@ -1035,7 +1035,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.72';
+const APP_VERSION = '3.73';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-11-18';
 /* The oldest Code.gs this hub works with. */

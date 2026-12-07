@@ -307,7 +307,7 @@ tr.att-red>td:first-child{box-shadow:inset 3px 0 0 #D63C34}tr.att-yellow>td:firs
 .bk-legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--muted)}.bk-legend b{color:var(--carbon)}
 .att-go{padding:0;height:auto;text-align:left;font-weight:600;white-space:normal}
 .p-no-costs-yet{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 1px var(--silver)}
-.p-cleared,.p-deposited,.p-in-the-bank,.p-sent,.p-received,.p-counted{background:var(--green05);color:var(--green7)}
+.p-cleared,.p-deposited,.p-in-the-bank,.p-sent,.p-received,.p-counted,.p-entered{background:var(--green05);color:var(--green7)}
 .p-void,.p-hidden{background:#fff;color:var(--muted);box-shadow:inset 0 0 0 1px var(--silver)}
 .p-pending,.p-unpaid,.p-open-credit{background:var(--blue05);color:var(--blue7)}
 .p-partly-paid,.p-partly-applied{background:var(--sky);color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue3)}
@@ -1045,11 +1045,11 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.74';
+const APP_VERSION = '3.75';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
-const HUB_BUILD = '2026-11-18';
+const HUB_BUILD = '2026-12-07';
 /* The oldest Code.gs this hub works with. */
-const API_NEEDED = 21;
+const API_NEEDED = 22;
 const IDLE_MS = 3 * 60 * 60 * 1000;
 const SESSION_KEY = 'accounting-hub-session';
 const COMPANY = 'Acacia Home Builders Corporation';
@@ -1075,7 +1075,7 @@ const PERMISSIONS = [
   ['Collections', [['collections.edit', 'Enter, edit and deposit'], ['collections.void', 'Void']]],
   ['Check Monitoring', [['checks.clear', 'Mark cleared and reconcile the bank']]],
   ['Petty Cash and Cash Advances', [['staff.edit', 'Petty cash vouchers and liquidations'], ['staff.void', 'Void']]],
-  ['Shipments and Stock Count', [['inventory.edit', 'Shipments, receipts and counts'], ['inventory.void', 'Void']]],
+  ['Shipments and Month-End Inventory', [['inventory.edit', 'Shipments, receipts and month-end inventory'], ['inventory.void', 'Void']]],
   ['General Journal', [['journal.edit', 'Enter, edit and void']]],
   ['Monthly Summary', [['months.lock', 'Lock and unlock months'], ['year.close', 'Close the year']]],
   ['Budgets', [['budgets.edit', 'Set budgets and departments']]],
@@ -1672,12 +1672,12 @@ const postableAccounts = () => D.accounts.filter(a => a.active && !controlIds().
    customer withholding, undeposited funds, retained earnings, cost of goods sold) are never picked by hand. */
 const autoIds = () => ['ar', 'outputVat', 'cwt', 'undeposited', 'retained', 'cogs'].map(k => D.control[k]).filter(Boolean);
 const INCOME_T = ['Income', 'Other Income'];
-/* Cost of sales comes only from the monthly stock count. Bills, vouchers and petty cash charge import costs
+/* Cost of sales comes only from the month-end inventory. Bills, vouchers and petty cash charge import costs
    to Goods in Transit, with the shipment, and stock bought here to Inventories. The General Journal can still adjust it. */
 const COGS_T = 'Cost of Goods Sold';
 const isCogs = id => !!id && (acct(id) || {}).type === COGS_T;
 const purchaseAccounts = () => postableAccounts().filter(a => !autoIds().includes(a.id) && !INCOME_T.includes(a.type) && a.type !== COGS_T);
-const cogsMsg = id => `${acctName(id)} is a cost of sales account, and cost of sales comes only from the monthly stock count. Charge import costs to ${transitWord()}, the account for the kind of cost, with the shipment, and stock bought here to ${D.control.inventory && acct(D.control.inventory) ? acctName(D.control.inventory) : 'Inventories'}.`;
+const cogsMsg = id => `${acctName(id)} is a cost of sales account, and cost of sales comes only from the month-end inventory. Charge import costs to ${transitWord()}, the account for the kind of cost, with the shipment, and stock bought here to ${D.control.inventory && acct(D.control.inventory) ? acctName(D.control.inventory) : 'Inventories'}.`;
 const purchaseNotFor = (id, what) => isCogs(id) ? cogsMsg(id) : notFor(id, purchaseAccounts(), what);
 /* A bill or voucher line can also be VAT Customs charged on an import, typed straight to Input VAT. */
 const billLineAccounts = () => sortAccounts(purchaseAccounts().concat(D.control.inputVat && acct(D.control.inputVat) ? [acct(D.control.inputVat)] : []));
@@ -1869,10 +1869,10 @@ function calcReceipt(x, ctl = D.control, parts = {}, clear = false) {
   return totals({ a: clear ? net : a }, [{ acct: ctl.inventory, memo: '', dr: net > 0 ? net : 0, cr: net < 0 ? -net : 0 },
     ...sortAccounts(off.map(o => ({ ...(acct(o.acct) || { id: o.acct, name: '', type: '' }), n: o.n }))).map(o => ({ acct: o.id, memo: '', dr: o.n < 0 ? -o.n : 0, cr: o.n > 0 ? o.n : 0, ...tag }))]);
 }
-/* A month-end stock count: inventory per books, less what the count says it's worth, is the month's cost of goods sold. */
+/* Month-end inventory: inventory per books, less what the count says it's worth, is the month's cost of goods sold. */
 function calcCount(x, bookBal, ctl = D.control) {
   const cogs = round2(bookBal - (numIn(x.amount) || 0));
-  return totals({ cogs }, [{ acct: ctl.cogs, memo: 'Cost of goods sold', dr: cogs > 0 ? cogs : 0, cr: cogs < 0 ? -cogs : 0 }, { acct: ctl.inventory, memo: `Count ${money(numIn(x.amount) || 0)}`, dr: cogs < 0 ? -cogs : 0, cr: cogs > 0 ? cogs : 0 }]);
+  return totals({ cogs }, [{ acct: ctl.cogs, memo: 'Cost of goods sold', dr: cogs > 0 ? cogs : 0, cr: cogs < 0 ? -cogs : 0 }, { acct: ctl.inventory, memo: `Month-end inventory ${money(numIn(x.amount) || 0)}`, dr: cogs < 0 ? -cogs : 0, cr: cogs > 0 ? cogs : 0 }]);
 }
 
 /* A void document keeps its entry, dated as it was, and gets a reversal dated the day it was voided:
@@ -1972,11 +1972,11 @@ const SOURCES = {
     docs: () => (D.journals || []).filter(j => reversed(j) && j.kind === 'Receipt').map(j => ({ src: 'rcVoid', id: j.id, ref: `${j.no} void`, date: j.voidedOn, contact: '', memo: `Void: ${j.voidReason}`, lines: reverse(j.entry) }))
   },
   ct: {
-    label: 'Stock count',
+    label: 'Month-end inventory',
     docs: () => (D.journals || []).filter(j => posted(j) && j.kind === 'Count').map(j => ({ src: 'ct', id: j.id, ref: j.no, date: j.date, contact: '', memo: j.memo, lines: j.entry || [] }))
   },
   ctVoid: {
-    label: 'Stock count void',
+    label: 'Month-end inventory void',
     docs: () => (D.journals || []).filter(j => reversed(j) && j.kind === 'Count').map(j => ({ src: 'ctVoid', id: j.id, ref: `${j.no} void`, date: j.voidedOn, contact: '', memo: `Void: ${j.voidReason}`, lines: reverse(j.entry) }))
   },
   pcv: {
@@ -2495,7 +2495,7 @@ const NAV = [
     { id: 'transfers', label: 'Bank Transfers' }] },
   { group: 'Receivables', items: [{ id: 'invoices', label: 'Sales Invoices' }, { id: 'collections', label: 'Collections' }] },
   { group: 'Cash and Bank', items: [{ id: 'checks', label: 'Check Monitoring' }, { id: 'petty', label: 'Petty Cash' }, { id: 'advances', label: 'Cash Advances', title: 'Cash Advances and Liquidations' }, { id: 'recon', label: 'Bank Reconciliation' }] },
-  { group: 'Inventory', items: [{ id: 'shipments', label: 'Shipments', title: 'Shipments and Landed Cost' }, { id: 'counts', label: 'Stock Count' }, { label: 'Deliveries', soon: true }] },
+  { group: 'Inventory', items: [{ id: 'shipments', label: 'Shipments', title: 'Shipments and Landed Cost' }, { id: 'counts', label: 'Month-End Inventory' }, { label: 'Deliveries', soon: true }] },
   { group: 'Books', items: [{ id: 'gj', label: 'General Journal' }, { id: 'journal', label: 'All Entries' }, { id: 'summary', label: 'Monthly Summary' }, { id: 'budgets', label: 'Budgets', needAny: ['reports.view', 'budgets.edit'] }, { id: 'assets', label: 'Fixed Assets' }, { id: 'reports', label: 'Financial Reports', need: 'reports.view' }] },
   { group: 'Help and Checks', items: [{ id: 'help', label: 'How to Use the Hub' }, { id: 'health', label: 'Books Health' }, { id: 'log', label: 'Change Log' }] },
   // one Setup item in the sidebar; its tabs are pages of their own (under: 'setup'), with their own permissions
@@ -2978,7 +2978,7 @@ function docForm(kind, v0, mode = 'new') {
         }
       }
       const stale = p.accountId && purchaseNotFor(p.accountId, '');
-      note.textContent = open ? openNote : stale ? `${p.name}’s usual account, ${acctName(p.accountId)}, can’t be used here${isCogs(p.accountId) ? ': cost of sales comes from the stock count' : ''}. Pick the account; it becomes their usual one when you save.`
+      note.textContent = open ? openNote : stale ? `${p.name}’s usual account, ${acctName(p.accountId)}, can’t be used here${isCogs(p.accountId) ? ': cost of sales comes from the month-end inventory' : ''}. Pick the account; it becomes their usual one when you save.`
         : p.accountId || p.atc ? `Filled in from ${p.name}’s usual account and withholding. Change them if this one is different.` : '';
     } else note.textContent = '';
     update();
@@ -4021,7 +4021,7 @@ function monthExceptions(ym) {
   const all = [...D.bills.filter(b => own(b)).map(b => [b, isMemo(b) ? `Debit memo ${b.ref}` : `Bill ${b.ref}`, b.payeeName]), ...D.vouchers.filter(own).map(v => [v, v.cv, v.payeeName]),
     ...(D.pettyCash || []).map(x => [x, x.no, x.paidTo]), ...(D.liquidations || []).map(x => [x, x.no, (contact(x.employee) || {}).name])];
   all.filter(([x]) => live(x) && inM(x.cv ? entryDate(x) : x.date)).forEach(([x, ref, who]) => (x.entry || []).filter(e => e.dr && isCogs(e.acct)).forEach(e =>
-    add(x, ref, who, `${peso(e.dr)} to ${acctName(e.acct)}, outside the stock count. Cost of sales comes from the count; import costs go to Goods in Transit with the shipment.`)));
+    add(x, ref, who, `${peso(e.dr)} to ${acctName(e.acct)}, outside the month-end inventory. Cost of sales comes from the month-end inventory; import costs go to Goods in Transit with the shipment.`)));
   (D.shipments || []).forEach(s => {
     const r = shipmentRow(s); if (r.st !== 'Cost difference' || !r.last) return;
     journal(ym).filter(d => !['rc', 'rcVoid'].includes(d.src) && d.date > r.last && d.date <= end).forEach(d => {
@@ -4431,7 +4431,7 @@ function summaryBody() {
     ${ks.active ? `<h2 class="mt">Inventory, Petty Cash and Advances</h2>
     <div class="tbl-wrap"><table><tbody>
       <tr><td>Shipments received into inventory, at landed cost</td><td class="num">${money(ks.received)}</td></tr>
-      <tr><td>Cost of goods sold${ks.counted ? '' : '<span class="sub">No stock count for this month yet.</span>'}</td><td class="num">${money(ks.cogs)}</td></tr>
+      <tr><td>Cost of goods sold${ks.counted ? '' : '<span class="sub">No month-end inventory for this month yet.</span>'}</td><td class="num">${money(ks.cogs)}</td></tr>
       <tr><td>Inventory at month end</td><td class="num">${money(ks.invEnd)}</td></tr>
       <tr><td>Goods in transit at month end<span class="sub">Costs booked for shipments not yet received.</span></td><td class="num">${money(ks.transitEnd)}</td></tr>
       <tr><td>Paid out of petty cash</td><td class="num">${money(ks.pcv)}</td></tr>
@@ -5032,7 +5032,7 @@ const TABLES = [
   { name: 'Liquidation lines', key: 'Liquidation ID', yearly: true, optional: true, subtitle: 'The receipts on each liquidation, one row per account line.',
     cols: [['Liquidation ID', 's', 12], ['Liquidation no.', 's', 15, 'derived'], ['Line', 'i', 6], ['Account ID', 's', 11], ['Code', 's', 10, 'derived'], ['Account', 's', 40, 'derived'], ['Description', 's', 36], ['Amount per receipt', 'n', 16], ['Department', 's', 18, 'optional'], ...TAG_COLS],
     rows: () => (D.liquidations || []).slice().sort(byDateNo).flatMap(x => x.lines.map((l, i) => [x.id, x.no, i + 1, l.accountId, acctCode(l.accountId) || null, acctPlain(l.accountId), l.desc || null, round2(l.amount), l.dept || null, ...tagVals(l.accountId, l.tag)])) },
-  { name: 'Journal entries', key: 'JE ID', yearly: true, optional: true, subtitle: 'Entries made by hand on the General Journal page (Kind Entry), transfers between the company’s own accounts (Kind Transfer), shipments received into inventory at landed cost (Kind Receipt) and month-end stock counts (Kind Count). Their lines are on the Journal tab.',
+  { name: 'Journal entries', key: 'JE ID', yearly: true, optional: true, subtitle: 'Entries made by hand on the General Journal page (Kind Entry), transfers between the company’s own accounts (Kind Transfer), shipments received into inventory at landed cost (Kind Receipt) and month-end inventories (Kind Count). Their lines are on the Journal tab.',
     cols: [['JE ID', 's', 12], ['JE no.', 's', 15], ['Date', 'd', 13], ['Kind', 's', 10], ['Name', 's', 28], ['Memo', 's', 40], ['From account ID', 's', 12], ['To account ID', 's', 12], ['Amount out', 'n', 15], ['Amount in', 'n', 15],
       ['Rate', 's', 10], ['Bank charges', 'n', 13], ['Reference no.', 's', 18], ['Reverses JE ID', 's', 12], ['Status', 's', 10], ['Void reason', 's', 28], ['Voided on', 'd', 13], ['Notes', 's', 30],
       ['Created', 't', 24, 'server'], ['Created by', 's', 18, 'server'], ['Last edited', 't', 24, 'server'], ['Last edited by', 's', 18, 'server'], ['Shipment ID', 's', 12, 'optional'], ['Amount', 'n', 15, 'optional'], ['Over budget', 's', 44, 'optional']],
@@ -5436,9 +5436,9 @@ function dataFromTables(sheets, ctx = {}) {
       if (j.amount == null) E(o, 'Amount is the landed cost received, or the cost difference cleared, and can’t be blank.');
     } else if (j.shipment) E(o, 'Shipment ID is only for receipts.');
     if (count) {
-      if (!(j.amount >= 0)) E(o, 'Amount is the stock count’s value, zero or more.');
-      if (j.date && j.date !== eom(j.date.slice(0, 7))) E(o, 'A stock count is dated the last day of its month.');
-    } else if (!receipt && j.amount != null) E(o, 'Amount is only for receipts and stock counts.');
+      if (!(j.amount >= 0)) E(o, 'Amount is the month-end inventory value, zero or more.');
+      if (j.date && j.date !== eom(j.date.slice(0, 7))) E(o, 'A month-end inventory is dated the last day of its month.');
+    } else if (!receipt && j.amount != null) E(o, 'Amount is only for receipts and month-end inventories.');
     if (j.reverses && !jids.has(j.reverses)) E(o, `Reverses JE ID ${j.reverses} isn’t on this tab.`);
     const src = transfer ? 'bt' : receipt ? 'rc' : count ? 'ct' : 'je';
     readVoid(o, j.date, src, j.id);
@@ -6882,7 +6882,7 @@ function viewReceipt(id) {
     </div></div>`, null, '', { size: 'mid', extra, doc: j });
 }
 
-/* ---------- Inventory: stock count and cost of goods sold ----------
+/* ---------- Inventory: month-end inventory and cost of goods sold ----------
    Each month end: inventory per books, less the count, is the month's cost of goods sold. The count's entry is
    worked out when it's saved; if a document dated in that month changes after, the page says so. */
 const countOf = ym => (D.journals || []).find(j => j.kind === 'Count' && live(j) && j.date.slice(0, 7) === ym);
@@ -6890,8 +6890,8 @@ const countOf = ym => (D.journals || []).find(j => j.kind === 'Count' && live(j)
 const countable = ym => eom(ym) <= todayIso();
 const countMonths = () => yearMonths().filter(countable);
 function countsPage() {
-  const acts = canBooks('inventory.edit') ? btn('new-count', 'Enter a count') : '';
-  return pageHead('counts', `Type the stock count’s value at each month end. The hub books cost of goods sold: ${esc(acctName(D.control.inventory))} per books, less the count.`, acts)
+  const acts = canBooks('inventory.edit') ? btn('new-count', 'Enter month-end inventory') : '';
+  return pageHead('counts', `Type the value of what’s left on hand at each month end. The hub books cost of goods sold: ${esc(acctName(D.control.inventory))} per books, less the month-end inventory.`, acts)
     + `<div id="list">${countList()}</div>`;
 }
 function countList() {
@@ -6903,9 +6903,9 @@ function countList() {
   return table([
     { h: 'Month', k: r => `<b>${monthLabel(r.ym)}</b>${r.c ? `<span class="sub">${esc(r.c.no)}</span>` : ''}` },
     { h: 'Inventory per books', num: 1, k: r => money(r.before) },
-    { h: 'Count', num: 1, k: r => r.c ? money(r.c.amount) : '' },
+    { h: 'Month-end inventory', num: 1, k: r => r.c ? money(r.c.amount) : '' },
     { h: 'Cost of goods sold', num: 1, k: r => r.c ? `<b>${money(sum(r.c.entry.filter(l => l.acct === D.control.cogs).map(l => (l.dr || 0) - (l.cr || 0))))}</b>` : '' },
-    { h: 'Status', k: r => !r.c && !countable(r.ym) ? `<span class="hint">Counted from ${fdate(eom(r.ym))}</span>` : r.changed ? `${pill('Changed')}<span class="sub">Books moved ${money(round2(r.after - r.c.amount))} after the count. View it and save again.</span>` : r.c ? pill('Counted') : '' },
+    { h: 'Status', k: r => !r.c && !countable(r.ym) ? `<span class="hint">Can be entered from ${fdate(eom(r.ym))}</span>` : r.changed ? `${pill('Changed')}<span class="sub">Books moved ${money(round2(r.after - r.c.amount))} after the inventory was entered. View it and save again.</span>` : r.c ? pill('Entered') : '' },
     { h: '', k: r => rowActs([r.c ? ['view-count', r.c.id, 'View'] : canBooks('inventory.edit') && !isLocked(eom(r.ym)) && countable(r.ym) && ['new-count', r.ym, 'Enter']]) }
   ], rows, '');
 }
@@ -6918,7 +6918,7 @@ function countForm(j0, ym0) {
   const body = `<div class="fields">
     ${F('ct-no', 'Count no.', inp('ct-no', x.no, 'text', 'autocomplete="off"'))}
     ${F('ct-ym', 'Month end', `<select id="ct-ym" ${edit ? 'disabled' : ''}>${(edit ? [x.ym] : countMonths()).map(m => opt(m, `${monthLabel(m)} (${fdate(eom(m))})`, x.ym)).join('')}</select>`)}
-    ${F('ct-amt', 'Stock count value (₱) ' + tip('The cost of everything on hand at month end, from the count sheet. The hub books the cost of goods sold from the difference.'), inp('ct-amt', x.amount, 'number', 'step="0.01" min="0" inputmode="decimal"'), 'span2')}
+    ${F('ct-amt', 'Month-end inventory value (₱) ' + tip('The cost of everything on hand at month end, from the inventory system’s stock report. The hub books the cost of goods sold from the difference.'), inp('ct-amt', x.amount, 'number', 'step="0.01" min="0" inputmode="decimal"'), 'span2')}
   </div><div class="tbl-wrap" style="margin-top:16px"><table class="compact"><tbody id="ct-calc"></tbody></table></div>
   <div class="section" style="margin-top:16px"><h3>Accounting entry</h3><div class="entry" id="ct-entry"></div></div>
   <div style="margin-top:16px">${F('ct-notes', 'Notes (optional)', `<textarea id="ct-notes">${esc(x.notes)}</textarea>`)}</div>`;
@@ -6928,22 +6928,22 @@ function countForm(j0, ym0) {
     read();
     const b = book(), c = calcCount(x, b);
     document.getElementById('ct-calc').innerHTML = `<tr><td>${esc(acctName(inv))} per books on ${fdate(eom(x.ym))}<span class="sub">Opening, plus shipments received and anything else posted to it, through the month.</span></td><td class="num">${money(b)}</td></tr>
-      <tr><td>Less the count</td><td class="num">${x.amount === '' ? '' : `(${money(numIn(x.amount))})`}</td></tr>
-      <tr><td><b>Cost of goods sold for ${monthLabel(x.ym)}</b>${c.cogs < 0 ? '<span class="sub">Negative: the count is more than the books. Check for a shipment not yet received.</span>' : ''}</td><td class="num"><b>${x.amount === '' ? '' : money(c.cogs)}</b></td></tr>`;
-    document.getElementById('ct-entry').innerHTML = x.amount !== '' && c.cogs ? entryTable(c.entry) : '<p class="hint">Enter the count to see the entry.</p>';
+      <tr><td>Less month-end inventory</td><td class="num">${x.amount === '' ? '' : `(${money(numIn(x.amount))})`}</td></tr>
+      <tr><td><b>Cost of goods sold for ${monthLabel(x.ym)}</b>${c.cogs < 0 ? '<span class="sub">Negative: the inventory is more than the books. Check for a shipment not yet received.</span>' : ''}</td><td class="num"><b>${x.amount === '' ? '' : money(c.cogs)}</b></td></tr>`;
+    document.getElementById('ct-entry').innerHTML = x.amount !== '' && c.cogs ? entryTable(c.entry) : '<p class="hint">Enter the inventory value to see the entry.</p>';
   };
-  openModal(edit ? `Edit ${esc(j0.no)}` : 'Enter a Stock Count', body, () => {
+  openModal(edit ? `Edit ${esc(j0.no)}` : 'Enter Month-End Inventory', body, () => {
     read();
     const n = numIn(x.amount), date = eom(x.ym), c = calcCount(x, book());
-    if (!x.no) return 'Enter the count no.';
+    if (!x.no) return 'Enter the inventory no.';
     if ((D.journals || []).some(o => o.id !== self && o.no.toLowerCase() === x.no.toLowerCase())) return `${x.no} is already used.`;
-    if (x.amount === '' || isNaN(n) || n < 0) return 'Enter the count’s value, zero or more.';
+    if (x.amount === '' || isNaN(n) || n < 0) return 'Enter the inventory value, zero or more.';
     if (!edit && !countable(x.ym)) return `${monthLabel(x.ym)} isn’t over yet. Count it from ${fdate(eom(x.ym))}.`;
     if (isLocked(date) || (edit && isLocked(j0.date))) return lockedMsg();
-    const other = countOf(x.ym); if (other && other.id !== self) return `${monthLabel(x.ym)} already has a count, ${other.no}. Edit that one.`;
-    const rec = { no: x.no, date, kind: 'Count', name: '', memo: `Stock count, ${monthLabel(x.ym)}`, from: '', to: '', amountOut: 0, amountIn: 0, rate: 0, charges: 0, refNo: '', notes: x.notes, shipment: '', amount: round2(n), entry: c.entry.filter(e => e.dr || e.cr) };
+    const other = countOf(x.ym); if (other && other.id !== self) return `${monthLabel(x.ym)} already has a month-end inventory, ${other.no}. Edit that one.`;
+    const rec = { no: x.no, date, kind: 'Count', name: '', memo: `Month-end inventory, ${monthLabel(x.ym)}`, from: '', to: '', amountOut: 0, amountIn: 0, rate: 0, charges: 0, refNo: '', notes: x.notes, shipment: '', amount: round2(n), entry: c.entry.filter(e => e.dr || e.cr) };
     if (!rec.entry.length) return 'The count equals the books, so there’s no cost of goods sold to book this month.';
-    return save('saveCount', () => { if (edit) Object.assign(journalOf(self), rec); else D.journals.push({ id: nextId('j'), ...rec, reverses: '', ...stamp }); }, () => toast(`${monthLabel(x.ym)} count saved`));
+    return save('saveCount', () => { if (edit) Object.assign(journalOf(self), rec); else D.journals.push({ id: nextId('j'), ...rec, reverses: '', ...stamp }); }, () => toast(`${monthLabel(x.ym)} month-end inventory saved`));
   }, 'Save', { size: 'mid', noFocus: true, onOpen: () => {
     update();
     const m = modalEl();
@@ -6954,9 +6954,9 @@ function countForm(j0, ym0) {
 function viewCount(id) {
   const j = journalOf(id), open = live(j) && !isLocked(j.date);
   const extra = [`<button class="btn link" data-act="history" data-id="${id}">History</button>`, live(j) && canVoid() && canBooks('inventory.void') && `<button class="btn ghost" data-act="void-count" data-id="${id}">Void</button>`, open && canBooks('inventory.edit') && `<button class="btn" data-act="edit-count" data-id="${id}">${live(j) && Math.abs(acctBalance(D.control.inventory, j.date) - j.amount) >= 0.005 ? 'Save again' : 'Edit'}</button>`].filter(Boolean).join('');
-  openModal(`Stock Count ${esc(j.no)}`, `${j.status === 'void' ? `<p class="lead">Voided ${fdate(j.voidedOn)}: ${esc(j.voidReason)}</p>` : ''}
+  openModal(`Month-End Inventory ${esc(j.no)}`, `${j.status === 'void' ? `<p class="lead">Voided ${fdate(j.voidedOn)}: ${esc(j.voidReason)}</p>` : ''}
     <div class="preview-wrap"><div class="dv">${j.status === 'void' ? '<div class="dv-stamp">Void</div>' : ''}
-      ${dvHero({ eye: `Stock count · ${esc(fdate(j.date))}`, title: `Stock on hand, end of ${monthLabel(j.date.slice(0, 7))}`, meta: `Count no. <b>${esc(j.no)}</b>`, label: 'Count', amount: peso(j.amount) })}
+      ${dvHero({ eye: `Month-end inventory · ${esc(fdate(j.date))}`, title: `Stock on hand, end of ${monthLabel(j.date.slice(0, 7))}`, meta: `Inventory no. <b>${esc(j.no)}</b>`, label: 'Inventory', amount: peso(j.amount) })}
       <p class="dv-sect">Accounting entry</p>${entryTable(j.entry || [], { noBal: true })}
     </div></div>${j.notes ? `<p class="hint" style="margin-top:16px">Notes: ${esc(j.notes)}</p>` : ''}`, null, '', { size: 'mid', extra, doc: j });
 }
@@ -7612,10 +7612,10 @@ const GUIDE = {
     what: 'Your to-do for the day: one sentence on what needs doing, four numbers on where the money stands, and the jobs waiting for you, most urgent first, each with the button that does it. Nothing here is entered; it’s worked out from the books each time.',
     when: 'Start each day here. Work down the To do list from the top.',
     steps: [
-      ['The four numbers', 'Cash in the banks against the bills due in the next two weeks; what customers owe you and how much is past due; what you owe suppliers; and this month’s profit or loss so far (before the stock count, cost of sales isn’t in yet). Click one to go to its page. Admins and Approvers see these.'],
+      ['The four numbers', 'Cash in the banks against the bills due in the next two weeks; what customers owe you and how much is past due; what you owe suppliers; and this month’s profit or loss so far (before the month-end inventory, cost of sales isn’t in yet). Click one to go to its page. Admins and Approvers see these.'],
       ['To do', 'Grouped by the job: fix what doesn’t tie, approve payments, pay bills, enter monthly bills, collect, deposit, follow up checks, liquidate advances, refill petty cash. The button on each does the job: Pay bills, Review payments, Make a deposit. A payment waiting for approval opens when you click it, to be read and approved there; a monthly bill has its own Enter button.'],
       ['What stands out', 'For Admins, at the top of How the business is doing: what’s worth a look in sales and costs. A loss so far; expenses at 80% of sales or more (red at 100%); one expense over 15% of sales; a cost this month 1.5 times its average of the 3 months before (and ₱20,000 more); department budgets over 35% of the gross profit the year is on track for; budgets left that are more than the profit so far.'],
-      ['How the business is doing', 'For Admins. Sales, gross margin, expenses and net margin as shares of sales, for this month or the year so far, and the six biggest costs as a share of sales. Until the month’s stock count is in, cost of sales is missing, so gross margin reads high.'],
+      ['How the business is doing', 'For Admins. Sales, gross margin, expenses and net margin as shares of sales, for this month or the year so far, and the six biggest costs as a share of sales. Until the month-end inventory is in, cost of sales is missing, so gross margin reads high.'],
       ['Reading the To do', 'Each job is a row. The block on its left gives the count and the total: red when something in it is late, yellow when it’s coming due, blue for approvals and bills to enter, green for the month’s close. Each line has a solid tag: dark red Late, yellow Due, blue Needs approval, light blue To enter, outlined yellow Waiting, green Done.'],
       ['What turns yellow and red', `Bills and invoices: yellow ${ATT.dueSoon} days before the due date, red once it’s passed. Cash advances: yellow ${ATT.advGrace} days before the liquidation due date, red once it’s passed. Checks and cash not deposited: yellow after ${ATT.depYellow} working day, red after ${ATT.depRed}. Outstanding checks: yellow after ${ATT.checkYellow} days, red after ${ATT.checkRed} (a check goes stale at six months). Petty cash: yellow below ${Math.round(ATT.pettyYellow * 100)}% of the fund, red below ${Math.round(ATT.pettyRed * 100)}%.`],
       ['The numbers in the sidebar', 'How many items on that page are red or yellow. The badge is red if any of them is.'],
@@ -7781,12 +7781,12 @@ const GUIDE = {
   counts: { who: 'everyday',
     what: 'At each month end someone counts what’s in the warehouse and works out its value. The hub compares that with what the books say should be there; the difference is what was sold, the cost of goods sold.',
     when: 'After the month’s last delivery and sale are entered.',
-    steps: [['Month end', 'Pick the month.'], ['Stock count value', 'The value of everything counted, at cost.'], ['Save', 'The hub books cost of goods sold for the month.']],
-    book: { say: 'The books say ₱250,000 of stock; the count finds ₱150,000.',
+    steps: [['Month end', 'Pick the month.'], ['Month-end inventory value', 'The value of everything left on hand, at landed cost, from the inventory system’s stock report.'], ['Save', 'The hub books cost of goods sold for the month.']],
+    book: { say: 'The books say ₱250,000 of stock; the month-end inventory is ₱150,000.',
       rows: [['510-010 · Cost of Goods Sold', 100000, 0], ['130-010 · Inventories', 0, 100000]],
       note: 'The ₱100,000 that’s no longer on the shelf was sold (or lost), so it becomes a cost against this month’s sales.' },
     shows: ['Cost of Goods Sold on the Income Statement, right under sales; sales less this is the gross profit.', 'Inventories on the Balance Sheet.'],
-    watch: ['If a bill or receipt for the month comes in after the count, the list says so. View the count and choose Save again.']
+    watch: ['If a bill or receipt for the month comes in after the inventory is entered, the list says so. View it and choose Save again.']
   },
   gj: { who: 'everyday',
     what: 'For anything no other page covers: an expense used but not billed yet (an accrual), a correction, moving an amount from one account to another.',
@@ -7895,7 +7895,7 @@ const GUIDE = {
       ['Bring in what was still open', 'Still on Starting Balances, there are four lists: bills not paid yet, invoices not collected yet, checks the bank hadn’t paid yet, and checks or cash not deposited yet. For each one, press Bring in and choose its QuickBooks file. Look at the rows and make sure the dates look right. Press Bring in. Each list should say Ties, which means it matches the opening balance'],
       ['Check that everything matches', 'Open Books Health and set the date to September 1, 2026. Every card should be green. A red card tells you what doesn’t match, and by how much'],
       ['Type in September', 'Enter everything from September in date order, just like normal work: bills, checks, sales, collections, deposits, petty cash, cash advances. The bills and invoices you brought in can be paid and collected like any others'],
-      ['Close September', 'At the end of the month: type in the stock count, record the depreciation on Fixed Assets, and reconcile each bank with its September statement. The checks you brought in are on the list, ready to tick once the bank paid them'],
+      ['Close September', 'At the end of the month: type in the month-end inventory, record the depreciation on Fixed Assets, and reconcile each bank with its September statement. The checks you brought in are on the list, ready to tick once the bank paid them'],
       ['Compare with QuickBooks', 'Open Financial Reports for September and put it next to QuickBooks’ September reports. Go down account by account. Write down every number that is different and why: something the hub can’t do yet, or something it does a different way']
     ],
     book: { say: 'Say QuickBooks shows this on August 31: ₱1,200,000 in Metrobank, ₱10,000 of petty cash, ₱800,000 of stock, ₱450,000 owed to suppliers, ₱1,000,000 put in by the owners, and ₱560,000 of profit kept. The hub starts on September 1 with:',
@@ -7936,7 +7936,7 @@ const GUIDE_START = `
   <ol class="hp-steps"><li><b>Buying:</b> a supplier’s invoice is a <b>bill</b> (we owe), then a <b>check voucher</b> or <b>transfer</b> pays it (the bank goes down).</li>
     <li><b>Selling:</b> a <b>sales invoice</b> (the customer owes), then a <b>collection</b> (they paid), then a <b>deposit</b> (it’s in the bank).</li>
     <li><b>Small cash:</b> <b>petty cash vouchers</b> and <b>cash advances</b>, settled with resibos.</li>
-    <li><b>Month end:</b> the stock count, depreciation, accruals, the bank reconciliation, Books Health, then lock the month.</li></ol>
+    <li><b>Month end:</b> the month-end inventory, depreciation, accruals, the bank reconciliation, Books Health, then lock the month.</li></ol>
   <h3>One way into every document</h3>
   <p>Every list has one button per row: <b>View</b>. Everything you can do to a document, Edit, Print, Void, Approve, Pay back, Receive, Mark cleared, is inside it, in the same place every time. Anything that changes the books takes two steps, open it and then act, so a stray click can’t change anything.</p>
   <p>Every document opens the same way. At the top: what it is and its date, who it’s for, and its one figure (Payable, Received, Total…) in large blue. Then the facts, then the accounting entry: each account’s code in a blue tag, the credits indented under the debits, and <b>Balanced</b> on the total line when debits equal credits. Check vouchers show as the printed voucher, enlarged on screen.</p>
@@ -7956,7 +7956,7 @@ const GUIDE_FIRST = ['<b>Change your password</b> (the gear at the bottom of the
 const HELP_CLOSE = [
   ['Everything for the month is in', 'Every bill, voucher, transfer, invoice, collection and deposit dated in the month.'],
   ['Petty cash and advances', 'Replenish each fund so every PCV is in. Liquidate the advances that have come back.'],
-  ['Stock', 'Receive any shipment that arrived, then enter the month-end stock count.'],
+  ['Stock', 'Receive any shipment that arrived, then enter the month-end inventory.'],
   ['Accruals', 'On General Journal: expenses used but not billed yet, set to reverse on the 1st of next month.'],
   ['Depreciation', 'On Fixed Assets: Record depreciation, which records every month owed in one go.'],
   ['The bank', 'For each bank account: View it, record the passbook’s interest and bank charges, then Reconcile it to the statement.'],
@@ -8306,7 +8306,7 @@ function startingPage() {
         <td>${!r.t.length ? '<span class="hint">No account to tie to</span>' : r.t.map(([id, a, b]) => `<div class="sb-tie ${Math.abs(round2(a - b)) < 0.005 ? 'ok' : 'off'}">${Math.abs(round2(a - b)) < 0.005 ? pill('Ties') : pill('Off')} <span>${esc(acctName(id))}: opening ${money(b)}${Math.abs(round2(a - b)) < 0.005 ? '' : `, off by ${money(round2(a - b))}`}</span></div>`).join('')}</td>
         <td>${ro ? '' : btn('qb-import', r.n ? 'Bring in more' : 'Bring in', r.n ? 'ghost sm' : 'sm', r.k)}</td></tr>`).join('')}</tbody></table></div>`);
   const s3 = step(3, 'Check, then start entering', set && rows.every(r => r.ok) ? 'todo' : 'wait',
-    `<p class="hint">Open <a href="#health" data-act="nav" data-id="health">Books Health</a> for ${set ? esc(fdate(on)) : 'the start day'}: every card should be green. Then type in the month, in date order. At month end: the stock count, depreciation, and each bank’s reconciliation.</p>`);
+    `<p class="hint">Open <a href="#health" data-act="nav" data-id="health">Books Health</a> for ${set ? esc(fdate(on)) : 'the start day'}: every card should be green. Then type in the month, in date order. At month end: the month-end inventory, depreciation, and each bank’s reconciliation.</p>`);
   return head0 + (yearClosed() ? '<p class="lead">This year is closed.</p>' : '') + s1 + s2 + s3;
 }
 
@@ -8860,7 +8860,7 @@ function closeTracker() {
   const steps = [];
   const dep = get('dep')[0]; if (dep) steps.push({ t: 'Depreciation booked', ok: dep.state === 'ok', page: 'assets' });
   const recs = get('rec-'); if (recs.length) steps.push({ t: `Banks reconciled (${recs.filter(c => c.state === 'ok').length} of ${recs.length})`, ok: recs.every(c => c.state === 'ok'), page: 'recon' });
-  if (canSee('counts')) steps.push({ t: 'Stock counted', ok: !!countOf(ym), page: 'counts' });
+  if (canSee('counts')) steps.push({ t: 'Month-end inventory in', ok: !!countOf(ym), page: 'counts' });
   const ties = hc.filter(c => c.state === 'off'); steps.push({ t: ties.length ? `Books tie (${ties.length} off)` : 'Books tie', ok: !ties.length, page: 'health' });
   steps.push({ t: 'Month locked', ok: (D.lockedThrough || '') >= end, page: 'summary' });
   return { month: monthLabel(ym), steps };
@@ -8975,7 +8975,7 @@ function businessSection(v) {
   const p = S.hp === 'month' ? v.mtd : v.ytd, lbl = S.hp === 'month' ? monthLabel(v.cur) : `${YEAR} so far`;
   const tile = (label, big, sub, lvl) => `<div class="bv-tile ${lvl ? 'bv-' + lvl : ''}"><span>${label}</span><b>${big}</b><small>${sub}</small></div>`;
   const gm = pct(p.gross, p.rev), em = pct(p.opex + p.oexp, p.rev), nm = pct(p.net, p.rev);
-  const note = v.counted < Math.max(1, v.done) ? `<p class="bv-note">Cost of sales comes from the monthly stock count: ${v.counted ? `counted for ${plural(v.counted, 'month')} of ${YEAR}` : `no month of ${YEAR} is counted yet`}, so gross margin reads high until the counts are in.</p>` : '';
+  const note = v.counted < Math.max(1, v.done) ? `<p class="bv-note">Cost of sales comes from the month-end inventory: ${v.counted ? `entered for ${plural(v.counted, 'month')} of ${YEAR}` : `none entered for ${YEAR} yet`}, so gross margin reads high until each month’s is in.</p>` : '';
   const stand = v.flags.length ? `<div class="bv-stand"><h3>What stands out</h3><ul class="bv-flags">${v.flags.map(f => `<li class="bv-f-${f.lvl}">${icon(f.lvl === 'red' ? 'late' : 'due')}<div><b>${esc(f.t)}</b><span>${esc(f.d)}</span></div></li>`).join('')}</ul></div>`
     : `<p class="bv-calm">${icon('check')}Nothing stands out: no loss, costs in line with sales, and budgets within the profit.</p>`;
   const top = v.top.length ? `<div class="bv-top"><h3>Biggest costs, ${YEAR} so far</h3>${v.top.map(([a, n]) => { const sh = pct(n, v.ytd.rev); return `<div class="bv-row"><span class="bv-name">${esc(acctName(a))}</span><span class="bv-bar"><i style="width:${Math.min(100, sh == null ? 0 : sh * 100).toFixed(1)}%"></i></span><span class="bv-n">${peso(n)}</span><span class="bv-p">${sh == null ? '' : fpct(sh) + ' of sales'}</span></div>`; }).join('')}</div>` : '';
@@ -9013,7 +9013,7 @@ function homeBody() {
     ${num(short ? 'bad' : '', 'Cash in the banks', peso(n.cash), n.apSoon ? (short ? `${peso(round2(n.apSoon - n.cash))} short for bills due by ${fdate(n.in14)}` : `${peso(round2(n.cash - n.apSoon))} left after bills due by ${fdate(n.in14)}`) : 'No bills due in the next two weeks', 'nav', 'recon')}
     ${num(n.arLate > 0 ? 'warn' : '', 'Customers owe you', peso(n.ar), n.arLate > 0 ? `${peso(n.arLate)} of it past due` : n.ar ? 'None of it past due' : 'Nothing outstanding', 'home-go', 'invoices:if:unpaid')}
     ${num('', 'You owe suppliers', peso(n.ap), n.ap ? `${peso(n.apSoon)} due in the next two weeks` : 'Nothing unpaid', 'home-go', 'bills:bf:unpaid')}
-    ${num(net < 0 ? 'bad' : '', `${monthLabel(n.ym).replace(/ \d{4}$/, '')} so far`, `${net < 0 ? '−' : ''}${peso(Math.abs(net))}`, `${net < 0 ? 'Loss' : 'Profit'} on ${peso(n.now.sales)} of sales${lastNet != null ? `. Last month ${lastNet < 0 ? 'lost' : 'made'} ${peso(Math.abs(lastNet))}` : ''}${n.counted ? '' : '. Before the stock count, so cost of sales isn’t in yet'}`, 'nav', 'reports')}
+    ${num(net < 0 ? 'bad' : '', `${monthLabel(n.ym).replace(/ \d{4}$/, '')} so far`, `${net < 0 ? '−' : ''}${peso(Math.abs(net))}`, `${net < 0 ? 'Loss' : 'Profit'} on ${peso(n.now.sales)} of sales${lastNet != null ? `. Last month ${lastNet < 0 ? 'lost' : 'made'} ${peso(Math.abs(lastNet))}` : ''}${n.counted ? '' : '. Before the month-end inventory, so cost of sales isn’t in yet'}`, 'nav', 'reports')}
   </div>` : '';
   const band = `<section class="hb"><div class="hb-top"><div><p class="hb-eye">${esc(today)}</p><h1 class="hb-title">${hi}${first ? ', ' + esc(first) : ''}${q}</h1><span class="hb-rule" aria-hidden="true"></span>
     <p class="hb-say">${esc(sentence.charAt(0).toUpperCase() + sentence.slice(1))}</p>${short && !seesMoney ? `<p class="hb-alert">${icon('late')}The peso banks hold ${peso(n.cash)} against ${peso(n.apSoon)} of bills due by ${fdate(n.in14)}.</p>` : ''}</div>
@@ -9026,7 +9026,7 @@ function homeBody() {
       <div class="tj-body"><header><div><h3>${j.title}</h3><p>${esc(j.why)}</p></div>${btn(act, label, i === 0 ? '' : 'ghost', id)}</header>
       <ul>${show.map(item).join('')}</ul>${k > show.length ? `<button type="button" class="btn link tj-more" data-act="${act}" data-id="${esc(id)}">See all ${k}</button>` : ''}</div></section>`; };
   const close = ct && next ? `<section class="tj tj-green"><div class="tj-block"><b>${ct.steps.length - done}</b><span>${ct.steps.length - done === 1 ? 'step' : 'steps'} left to close ${esc(ct.month.replace(/ \d{4}$/, ''))}</span><small>${done} of ${ct.steps.length} done</small></div>
-    <div class="tj-body"><header><div><h3>Close ${esc(ct.month)}</h3><p>Each month is closed once it’s reviewed: counted, tied and locked.</p></div>${btn('nav', `Next: ${next.t.replace(/ \(.*\)$/, '')}`, jobs.length ? 'ghost' : '', next.page)}</header>
+    <div class="tj-body"><header><div><h3>Close ${esc(ct.month)}</h3><p>Each month is closed once it’s reviewed: inventory in, tied and locked.</p></div>${btn('nav', `Next: ${next.t.replace(/ \(.*\)$/, '')}`, jobs.length ? 'ghost' : '', next.page)}</header>
     <div class="tj-bar"><i style="width:${Math.round(done / ct.steps.length * 100)}%"></i></div>
     <ul>${ct.steps.map(st => `<li class="tj-item"><span class="tg ${st.ok ? 'tg-done' : 'tg-wait'}">${icon(st.ok ? 'check' : 'due')}${st.ok ? 'Done' : 'To do'}</span><button type="button" class="tj-what" data-act="nav" data-id="${st.page}">${esc(st.t)}</button><span></span><span></span></li>`).join('')}</ul></div></section>` : '';
   const todo = jobs.length || close ? jobs.map(job).join('') + close : `<div class="td-clear">${icon('check')}<div><b>All clear</b><span>No bill or invoice is late, nothing waits for approval, every check and collection is on track, and the books tie.</span></div></div>`;
@@ -9217,7 +9217,7 @@ const ACT = {
   'new-count': id => countForm(null, id),
   'view-count': id => viewCount(id),
   'edit-count': id => { const j = journalOf(id); if (!j || !live(j)) return; if (isLocked(j.date)) { toast(lockedMsg(), true); return; } countForm(j); },
-  'void-count': id => voidJe(id, 'voidCount', 'a count'),
+  'void-count': id => voidJe(id, 'voidCount', 'a month-end inventory'),
   'new-voucher': () => voucherForm(),
   'edit-voucher': id => { const v = voucher(id); if (v.from) return; if (isLocked(entryDate(v))) { toast(lockedMsg(), true); return; } if (isTransfer(v)) { transferForm(v, 'edit'); return; } if (v.clearedOn && !window.confirm(`${v.cv}’s check already cleared on ${fdate(v.clearedOn)}. Edit it anyway?`)) return; voucherForm(v, 'edit'); },
   'new-transfer': () => transferForm(),

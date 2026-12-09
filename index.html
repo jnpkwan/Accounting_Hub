@@ -380,13 +380,13 @@ tr.att-red>td:first-child{box-shadow:inset 5px 0 0 #A52A24}tr.att-yellow>td:firs
 .pb .vtab{background:transparent;border:0;border-radius:0;padding:12px 18px 6px 0;margin-right:18px;color:#fff;box-shadow:none;border-bottom:4px solid transparent}
 .pb .vtab span{color:var(--blue1);font-size:11.5px;letter-spacing:.14em}.pb .vtab b{color:#fff;font-size:24px}.pb .vtab small{color:var(--blue3);font-size:13px}
 .pb .vtab:hover{border-color:transparent;border-bottom-color:var(--green3)}.pb .vtab:hover b{color:var(--green3)}.pb .vtab.on{border-bottom-color:var(--green);box-shadow:none}.pb .vtab.on span{color:#fff}
-.pb .vtabs.rp-cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;border-top:0;margin-top:20px}
+.pb .vtabs.rp-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;border-top:0;margin-top:20px}
 .pb .rp-cards .vtab{margin:0;padding:16px 18px 14px;border-radius:14px;border:1.5px solid rgba(168,187,219,.35);background:rgba(255,255,255,.05)}
 .pb .rp-cards .vtab b{font-size:21px;line-height:1.15;margin:4px 0 4px}.pb .rp-cards .vtab small{line-height:1.35}
 .pb .rp-cards .vtab:hover{border-color:var(--green3);background:rgba(255,255,255,.1);transform:translateY(-2px)}.pb .rp-cards .vtab:hover b{color:#fff}
 .pb .rp-cards .vtab.on{background:#fff;border-color:#fff;box-shadow:inset 0 -5px 0 var(--green),0 10px 24px rgba(0,0,0,.25)}
 .pb .rp-cards .vtab.on span{color:var(--green7)}.pb .rp-cards .vtab.on b{color:var(--ink)}.pb .rp-cards .vtab.on small{color:var(--carbon)}
-@media (max-width:1100px){.pb .vtabs.rp-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1400px){.pb .vtabs.rp-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.pb .vtabs.rp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.pb .rp-cards .vtab b{font-size:16px}}
 .log-note{font-size:15px;color:var(--ink);font-weight:600}
 .pb .vtab.static:hover{border-bottom-color:transparent}
@@ -621,6 +621,8 @@ table.rp tbody tr:nth-child(even) td{background:#fff}
 table.rp tbody tr:hover td{background:var(--blue05)}
 table.rp .rp-code{color:var(--muted);font-size:12.5px;white-space:nowrap}
 table.rp tr.rp-acct td:nth-child(2){padding-left:32px}
+table.rp .rp-aside{display:block;margin:1px 0 0;font-size:13px;color:var(--muted);font-weight:400}
+.rp-qbnote{margin-top:14px;padding:14px 18px;border-left:5px solid var(--blue);background:var(--sky);border-radius:8px;font-size:15px;line-height:1.5;color:var(--ink);max-width:980px}
 table.rp tr.rp-band td{background:var(--sky)!important;font:800 12px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);padding-top:12px}
 table.rp tr.rp-head td{font:700 14px var(--display);color:var(--carbon);padding-top:16px}
 table.rp tr.rp-sub td{font-weight:700;border-top:1px solid var(--silver)}
@@ -1050,7 +1052,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.76';
+const APP_VERSION = '3.77';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-12-07';
 /* The oldest Code.gs this hub works with. */
@@ -4051,8 +4053,8 @@ function exceptionsBlock(ym) {
    opening balances and net movement by account and month, worked out as the Sheet's reports are, so the figures
    here match the Financial Statements and Trial Balance tabs. Downloaded as Excel or printed. */
 const REP = { d: null, year: 0, totals: {}, years: [], err: '', busy: false };
-const RP_KINDS = [['is', 'Income Statement'], ['bs', 'Balance Sheet'], ['cf', 'Cash Flows'], ['eq', 'Changes in Equity'], ['tb', 'Trial Balance']];
-const RP_ABOUT = { is: ['Profit or loss', 'Did we make money?'], bs: ['Position', 'What we own and what we owe'], cf: ['Cash', 'Where the cash came from and went'], eq: ['Owners', 'What happened to the owners’ stake'], tb: ['The check', 'Every account; debits equal credits'] };
+const RP_KINDS = [['is', 'Income Statement'], ['bs', 'Balance Sheet'], ['cf', 'Cash Flows'], ['eq', 'Changes in Equity'], ['tb', 'Trial Balance'], ['qb', 'QuickBooks P&L']];
+const RP_ABOUT = { is: ['Profit or loss', 'Did we make money?'], bs: ['Position', 'What we own and what we owe'], cf: ['Cash', 'Where the cash came from and went'], eq: ['Owners', 'What happened to the owners’ stake'], tb: ['The check', 'Every account; debits equal credits'], qb: ['Matching', 'Line by line, as QuickBooks shows it'] };
 const RP_PERS = [['month', 'Month'], ['quarter', 'Quarter'], ['ytd', 'Year to date'], ['year', 'Full year'], ['range', 'Range of months']];
 const RP_CMPS = [['prev', 'Previous period'], ['ly', 'Same period last year'], ['none', 'No comparison']];
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -4116,9 +4118,71 @@ function rpCalc() {
   const ids = () => { const s = new Set(D.accounts.map(a => a.id)); Object.values(REP.totals).forEach(o => { Object.keys(o.opening || {}).forEach(k => s.add(k)); Object.keys(o.months || {}).forEach(k => s.add(k)); }); return [...s].map(rpAcct).sort((a, b) => acctSortKey(a).localeCompare(acctSortKey(b))); };
   return { T, mv, flow, bal, ids };
 }
+/* ---------- QuickBooks P&L: the hub's figures on QuickBooks' own lines ----------
+   For matching the hub against QuickBooks while both are kept: the same lines, names, order and totals as QuickBooks'
+   Profit & Loss (Ordinary Income/Expense, Income, Cost of Goods Sold, Gross Profit, Expense, Other Income/Expense,
+   Net Income). QB_PL gives each starting-chart account its QuickBooks line, keyed by the code it had in COA_2027, so an
+   account renamed or renumbered since keeps its line (ids a1, a2… follow COA_2027). Sections: I income, C cost of goods
+   sold, E expense, OI other income, OE other expense; a third item lists QuickBooks lines merged into the account.
+   QuickBooks booked import costs straight to cost of goods sold; the hub holds them in Goods in Transit, so those lines
+   show what was charged to shipments in the period (receipts and clearing left out). The hub's own cost of sales, from
+   the month-end inventory, has no QuickBooks line and shows apart, under the total. */
+const QB_PL = {"131-020":["Ocean Freight-COGS","C"],"131-030":["Freight and Handling-COGS","C",["Freight Costs-COGS"]],"131-040":["Insurance-COGS","C"],"131-050":["Duties & VAT Expense-COGS","C"],"131-060":["Brokerage Fees-COGS","C"],"131-070":["Import Documentation & Fee-COGS","C"],"131-080":["Arrastre,Stev &Van Out-COGS","C"],"131-090":["Ppf Xray-COGS","C"],"131-100":["Trade Facilitation/Custom/Port","C"],"131-110":["Destination Charge-TruckingCOGS","C"],"410-010":["Sales - CT Hardware Bacolod Inc","I"],"410-020":["Sales - CT Hardware Gensan Inc.","I"],"410-030":["Sales - CT Hardware Gensan Zamb","I"],"410-040":["Sales - CT Hardware Mindanao In","I"],"410-050":["Sales - Davao CT Hardware Inc.","I"],"410-060":["Sales - Decoarts Marketing Inc.","I"],"410-070":["Sales - Pangi LCY Trading Corp","I"],"410-080":["Sales - Toril LCY Trading Corp","I"],"410-090":["Sales - Shopee","I"],"410-900":["Sales","I"],"420-010":["SE - Sales Return","E"],"420-020":["SE - Warranties, Returns & Disc","E"],"430-010":["Shipping and Delivery Income","I"],"440-010":["Concession Commission","I"],"510-010":["Cost of Goods Sold","C"],"610-010":["SE - Commission, Bonus&Incen","E"],"620-010":["SE - Commission CT","E"],"620-020":["Service Fee -Citihardware-COGS","C"],"620-030":["Merchant Account Fees-COGS","C"],"620-040":["SE - Barcode Expense","E",["SE - Universal Barcode"]],"630-010":["SE - Marketing, Ads & Promo Exp","E",["Advertising and Promotion"]],"630-020":["SE - Merchandising & Agency Fee","E",["Agency Fee"]],"640-010":["SE - Trucking &Dispatch Expense","E",["SE - Freight Expense"]],"640-020":["SE - Labor & Handling Expense","E"],"650-010":["SE - Warranties, Returns & Disc","E"],"650-020":["SE - Training, Travel & Transp","E"],"710-010":["GA - Salaries & Wages","E"],"710-020":["GA - 13th Mo., Allowances & Ben","E",["Employees Benefit"]],"710-030":["GA - SSS-Social Security System","E"],"710-040":["GA - PHIC Expense","E",["GA - Philippine Health Insu Co"]],"710-050":["GA - HDMF Expense","E",["GA - Home Dev Mutual Fund"]],"710-060":["GA - Meal Expenses","E"],"720-010":["GA - Rental  Expense","E"],"720-020":["GA -  Light, Power & Water Exp","E"],"720-030":["GA - Security Expense","E"],"720-040":["GA - Repairs & Maintenance","E"],"730-010":["GA - Office &Warehouse Supplies","E",["GA - Office Supplies"]],"730-020":["GA - Communict'n & Internet Exp","E",["GA - Telephone Expense","Computer and Internet Expenses"]],"730-030":["GA - Printing and Reproduction","E"],"730-040":["GA - Fuel & Oil","E",["GA - Travel Expense","Auto and Truck Expenses"]],"740-010":["GA - Professional Fees","E"],"740-020":["GA - Management Fee","E"],"740-030":["GA - Service Fee","E"],"740-040":["GA - Notarial Fee","E"],"740-050":["GA - Job Order Expenses","E"],"750-010":["GA - Taxes Expense","E",["GA - Other Taxes & Duties"]],"750-020":["GA - Permits & Licenses","E"],"760-010":["GA - Depreciation Expense","E"],"760-020":["Amortization Expense","E"],"770-010":["GA - Insurance Expense","E"],"780-010":["GA - Representation Expense","E",["GA - Meals and Entertainment"]],"790-010":["GA - Bank Service Charges","E"],"790-020":["Bad Debts, Loss & Damages","E"],"790-030":["Bad Debts, Loss & Damages","E"],"810-010":["Interest Income-Bank","I"],"810-020":["Foreign Exchange Gain (Loss)","OI"],"810-030":["Other Income","I"],"850-010":["GA - Interest Exp &Bank Charges","E"]};
+const QB_SECS = { I: 'Income', C: 'Cost of Goods Sold', E: 'Expense', OI: 'Other Income', OE: 'Other Expense' };
+function qbLineOf(a) {
+  const m = /^a(\d+)$/.exec(a.id), c = m && COA_2027[Number(m[1]) - 1], q = c && QB_PL[c[0]];
+  // only while the account is still the same kind it started as
+  if (q && (c[0].startsWith('131') ? a.type === c[2] : rpIsIS(a.id))) return { name: q[0], sec: q[1], also: q[2] || [], orig: c[0] };
+  if (c && c[0] === '510-010' && rpIsIS(a.id)) return { orig: '510-010' };
+  const sec = { 'Income': 'I', 'Cost of Goods Sold': 'C', 'Expense': 'E', 'Other Income': 'OI', 'Other Expense': 'OE' }[a.type];
+  return sec ? { name: a.name, sec, also: [], hubOnly: true } : null;
+}
+function qbPL(cur, C, all) {
+  const rows = [], add = (kind, label, v, extra) => rows.push({ kind, label, v: [v], code: '', ...(extra || {}) });
+  const ym = new Set(cur.map(([y, m]) => `${y}-${String(m).padStart(2, '0')}`)), inYear = cur.every(([y]) => y === YEAR);
+  // what was charged to a goods-in-transit account in the period: every entry but receipts and cleared differences
+  const charged = id => !inYear ? null : round2(sum(journal().filter(d => ym.has(d.date.slice(0, 7)) && d.src.replace(/Void$/, '') !== 'rc').flatMap(d => d.lines.filter(l => l.acct === id).map(l => (l.dr || 0) - (l.cr || 0)))));
+  const plus = (a, b, k = 1) => a == null || b == null ? null : round2(a + k * b);
+  const lines = {}; let cogs = null, cogsCode = '';
+  all.forEach(a => {
+    const L = qbLineOf(a); if (!L) return;
+    if (L.orig === '510-010') { const n = C.flow(a.id, cur); cogs = plus(cogs || 0, n); cogsCode = a.code; return; }
+    const transit = !!(L.orig && L.orig.startsWith('131'));
+    if (!transit && !rpIsIS(a.id)) return;
+    const n = transit ? charged(a.id) : C.flow(a.id, cur), v = n == null ? null : round2((L.sec === 'I' || L.sec === 'OI' ? -1 : 1) * n);
+    if (v != null && Math.abs(v) < 0.005) return;
+    const k = L.sec + '|' + L.name.toLowerCase(), x = lines[k] = lines[k] || { name: L.name, sec: L.sec, also: L.also, hubOnly: L.hubOnly, transit, codes: [], v: 0 };
+    x.codes.push(a.code || ''); x.v = plus(x.v, v);
+  });
+  const ok = cur.every(([y]) => C.T(y)), tot = {};
+  const sect = k => {
+    const ls = Object.values(lines).filter(x => x.sec === k).sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+    if (!ls.length && (k === 'OI' || k === 'OE')) { tot[k] = ok ? 0 : null; return; }
+    add('head', QB_SECS[k]);
+    let t = ok ? 0 : null;
+    ls.forEach(x => { add('acct', x.name, x.v, { code: x.codes.join(', '), drill: x.codes[0], sub: [x.also.length ? `with ${x.also.join(', ')}` : '', x.transit ? 'in the hub: held in Goods in Transit' : '', x.hubOnly ? 'new in the hub' : ''].filter(Boolean).join(' · ') }); t = plus(t, x.v); });
+    tot[k] = t; add('sub', k === 'C' ? 'Total COGS' : `Total ${QB_SECS[k]}`, t);
+  };
+  add('band', 'Ordinary Income/Expense');
+  sect('I'); sect('C');
+  const gp = plus(tot.I, tot.C, -1); add('total', 'Gross Profit', gp);
+  sect('E');
+  const noi = plus(gp, tot.E, -1); add('total', 'Net Ordinary Income', noi);
+  add('band', 'Other Income/Expense');
+  sect('OI'); sect('OE');
+  const nother = plus(tot.OI, tot.OE, -1); add('total', 'Net Other Income', nother);
+  add('grand', 'Net Income', plus(noi, nother));
+  // the hub's own figures that QuickBooks has no line for
+  const hubNI = ok ? round2(-sum(all.filter(a => rpIsIS(a.id)).map(a => C.flow(a.id, cur) || 0))) : null;
+  add('band', 'In the hub only, not in QuickBooks');
+  add('acct', 'Cost of sales, from the month-end inventory', cogs == null ? (ok ? 0 : null) : cogs, { code: cogsCode, drill: cogsCode });
+  add('total', 'Net income on the hub’s Income Statement', hubNI);
+  return { rows, P: [cur], cur, cmp: null, qb: true };
+}
 /* The report as rows: { kind: band | head | acct | sub | total | grand | note, code, label, v: [one per period] }. */
 function rpBuild(r) {
-  const cur = rpMonths(r), cmp = rpCompare(r, cur), P = cmp ? [cur, cmp] : [cur], C = rpCalc(), all = C.ids(), rows = [];
+  const cur = rpMonths(r), cmp = r.kind === 'qb' ? null : rpCompare(r, cur), P = cmp ? [cur, cmp] : [cur], C = rpCalc(), all = C.ids(), rows = [];
+  if (r.kind === 'qb') return qbPL(cur, C, all);
   const nz = vs => vs.some(v => v != null && Math.abs(v) >= 0.005);
   const add = (kind, label, v, code) => rows.push({ kind, label, v: v || [], code: code || '' });
   const plus = (a, b, k = 1) => a.map((x, i) => x == null || b[i] == null ? null : round2(x + k * b[i]));
@@ -4245,7 +4309,7 @@ function rpCells(R, row) {
   return [a, b, ch, ch == null || !b ? null : ch / Math.abs(b)];
 }
 const rpFmt = (n, pct) => n == null ? '—' : pct ? `${n < 0 ? '(' : ''}${Math.abs(n * 100).toFixed(1)}%${n < 0 ? ')' : ''}` : Math.abs(n) < 0.005 ? '–' : money(n);
-const RP_TITLE = { is: 'Income Statement', bs: 'Balance Sheet', cf: 'Statement of Cash Flows', eq: 'Statement of Changes in Equity', tb: 'Trial Balance' };
+const RP_TITLE = { is: 'Income Statement', bs: 'Balance Sheet', cf: 'Statement of Cash Flows', eq: 'Statement of Changes in Equity', tb: 'Trial Balance', qb: 'Profit & Loss, in QuickBooks’ lines' };
 const rpTitle = r => RP_TITLE[r.kind];
 const rpMissing = R => [...new Set(R.P.flat().map(x => x[0]))].filter(y => !REP.totals[y]);
 function rpTable(R) {
@@ -4254,11 +4318,11 @@ function rpTable(R) {
     if (row.kind === 'band') return `<tr class="rp-band"><td colspan="${cols.length + 2}">${esc(row.label)}</td></tr>`;
     if (row.kind === 'head') return `<tr class="rp-head"><td class="rp-code"></td><td colspan="${cols.length + 1}">${esc(row.label)}</td></tr>`;
     // an account's row opens its entries for the period on screen (All Entries, that account, those months)
-    const drill = row.kind === 'acct' && row.code && !R.fixed && D.accounts.some(a => a.code === row.code);
-    return `<tr class="rp-${row.kind}${drill ? ' rp-click' : ''}"${drill ? ` data-act="rp-drill" data-id="${esc(row.code)}" title="See the entries behind ${esc(row.code)}"` : ''}><td class="rp-code">${esc(row.code)}</td><td>${drill ? `<button type="button" class="rp-lnk" data-act="rp-drill" data-id="${esc(row.code)}">${esc(row.label)}</button>` : esc(row.label)}</td>${rpCells(R, row).map((v, i) => `<td class="num">${rpFmt(v, i === pctCol)}</td>`).join('')}</tr>`;
+    const dc = row.drill || row.code, drill = row.kind === 'acct' && dc && !R.fixed && D.accounts.some(a => a.code === dc), sub = row.sub ? `<span class="sub rp-aside">${esc(row.sub)}</span>` : '';
+    return `<tr class="rp-${row.kind}${drill ? ' rp-click' : ''}"${drill ? ` data-act="rp-drill" data-id="${esc(dc)}" title="See the entries behind ${esc(dc)}"` : ''}><td class="rp-code">${esc(row.code)}</td><td>${drill ? `<button type="button" class="rp-lnk" data-act="rp-drill" data-id="${esc(dc)}">${esc(row.label)}</button>` : esc(row.label)}${sub}</td>${rpCells(R, row).map((v, i) => `<td class="num">${rpFmt(v, i === pctCol)}</td>`).join('')}</tr>`;
   }).join('');
   const foot = R.tb ? `<tfoot><tr class="rp-grand"><td></td><td>Total</td>${R.tb.flatMap(t => t ? [t.dr, t.cr] : [null, null]).map(v => `<td class="num">${rpFmt(v)}</td>`).join('')}</tr></tfoot>` : '';
-  return `<table class="rp"><thead><tr><th style="width:84px">${R.fixed ? '' : 'Code'}</th><th>${R.tb ? 'Account' : ''}</th>${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>${foot}</table>`;
+  return `<table class="rp"><thead><tr><th style="width:${R.qb ? 104 : 84}px">${R.fixed ? '' : R.qb ? 'Hub code' : 'Code'}</th><th>${R.tb ? 'Account' : R.qb ? 'QuickBooks account' : ''}</th>${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody>${foot}</table>`;
 }
 function reportsPage() {
   const r = rpState(), seg = (id, list, cur) => `<div class="seg" role="tablist" aria-label="Report">${list.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === cur}" class="seg-b${k === cur ? ' on' : ''}" data-act="${id}" data-id="${k}">${l}</button>`).join('')}</div>`;
@@ -4266,10 +4330,10 @@ function reportsPage() {
   const pick = r.per === 'month' || r.per === 'ytd' ? mo('rp-m', r.m) : r.per === 'quarter' ? `<select id="rp-q" aria-label="Quarter">${[1, 2, 3, 4].filter(q => q * 3 - 2 <= lastMonth()).map(q => opt(String(q), `Q${q} ${YEAR}`, String(r.q))).join('')}</select>`
     : r.per === 'range' ? `${mo('rp-from', r.from)}<span class="hint">to</span>${mo('rp-to', r.to)}` : '';
   const acts = canExport() && REP.d === D && REP.year === YEAR && !REP.err ? `${btn('rp-xlsx', 'Download Excel', 'ghost')}${btn('rp-print', 'Print')}` : '';
-  return pageHead('reports', `Income statement, balance sheet, cash flows, changes in equity and trial balance, compared with the period before or the same period last year. The Google Sheet also has the ledger, the books of accounts, VAT and aging.`, acts)
+  return pageHead('reports', `Income statement, balance sheet, cash flows, changes in equity, trial balance, and a profit and loss in QuickBooks’ own lines to match against QuickBooks, compared with the period before or the same period last year. The Google Sheet also has the ledger, the books of accounts, VAT and aging.`, acts)
     + `<div class="vtabs rp-cards" role="tablist" aria-label="Report">${RP_KINDS.map(([k, l]) => { const [e, q] = RP_ABOUT[k]; return `<button type="button" role="tab" aria-selected="${k === r.kind}" class="vtab${k === r.kind ? ' on' : ''}" data-act="rp-kind" data-id="${k}"><span>${e}</span><b>${l}</b><small>${q}</small></button>`; }).join('')}</div>`
     + `<div class="toolbar rp-bar"><label class="rp-l">${['bs', 'tb'].includes(r.kind) ? 'As of the end of' : 'Period'}</label><select id="rp-per" aria-label="Period">${RP_PERS.map(([k, l]) => opt(k, l, r.per)).join('')}</select>${pick}
-      ${r.kind === 'eq' ? '' : `<label class="rp-l">Compare with</label><select id="rp-cmp" aria-label="Compare with">${RP_CMPS.map(([k, l]) => opt(k, l, r.cmp)).join('')}</select>`}</div>
+      ${r.kind === 'eq' || r.kind === 'qb' ? '' : `<label class="rp-l">Compare with</label><select id="rp-cmp" aria-label="Compare with">${RP_CMPS.map(([k, l]) => opt(k, l, r.cmp)).join('')}</select>`}</div>
     <div id="list">${reportBody()}</div>`;
 }
 function reportBody() {
@@ -4280,6 +4344,7 @@ function reportBody() {
   return `<div class="rp-cap"><span class="rp-eye">${esc(rpTitle(r))}</span><b>${esc(rpLabel(R.cur, R.asOf))}</b>${R.cmp ? `<span>compared with ${esc(rpLabel(R.cmp, R.asOf))}</span>` : ''}${R.fixed ? '' : '<span class="rp-tip">Click an account to see its entries.</span>'}</div>
     <div class="tbl-wrap rp-wrap">${rpTable(R)}</div>
     ${miss.length ? `<p class="hint" style="margin-top:12px">No ${miss.join(' or ')} books in the Google Sheet, so that column shows a dash.</p>` : ''}
+    ${R.qb ? `<div class="rp-qbnote"><b>How to use it:</b> put QuickBooks’ Profit &amp; Loss for the same month next to this and go down line by line. The names, order and totals are QuickBooks’. A line marked “with …” is two QuickBooks lines the hub keeps as one: add those two in QuickBooks. Lines marked “held in Goods in Transit” are the import costs charged to shipments this period: QuickBooks puts them in cost of goods sold, the hub waits until the goods arrive. So the hub’s own Income Statement differs; its net income is at the bottom.</div>` : ''}
     ${R.rows.some(x => x.kind === 'note') ? '<p class="warnline" style="margin-top:12px">The balance sheet doesn’t balance. Report it before saving anything else.</p>' : ''}`;
 }
 /* Printed: Letter, the brand's report page (tree top right, eyebrow and title, a blue-headed table). */
@@ -7855,10 +7920,11 @@ const GUIDE = {
     what: 'The statements the owners and the accountant read, from the books as they stand.',
     when: 'At month end after closing, and whenever the owners ask how the company is doing.',
     steps: [
-      ['Pick a report', 'Income Statement: did the company make money? Balance Sheet: what it owns and owes on a day. Cash Flows: where the cash came from and went. Changes in Equity: what happened to the owners’ share. Trial Balance: every account’s balance, for the accountant.'],
+      ['Pick a report', 'Income Statement: did the company make money? Balance Sheet: what it owns and owes on a day. Cash Flows: where the cash came from and went. Changes in Equity: what happened to the owners’ share. Trial Balance: every account’s balance, for the accountant. QuickBooks P&L: the same month, line by line, as QuickBooks shows it.'],
       ['Pick a period, and what to compare with', 'A month, a quarter, the year so far, or a range. It starts with no comparison; choose the period before or the same period last year to see them side by side.'],
       ['Wait for it', 'The figures come from the Google Sheet. A blue panel says it’s loading; it can take up to a minute, especially the first time. Keep the page open.'],
       ['See what makes up a figure', 'Click any account. All Entries opens with that account and the report’s months: the balance brought forward, every entry with what it was booked against, and the running balance, which ends on the report’s figure. Click an entry’s number to open it. Download Excel gives the accounting firm the same list. Back to Financial Reports returns.'],
+      ['Match it with QuickBooks', 'Choose QuickBooks P&L. It shows the hub’s figures on QuickBooks’ own lines, in QuickBooks’ order, with QuickBooks’ totals. Open QuickBooks’ Profit & Loss for the same month beside it and go down line by line. When a line is different, click it to see the hub’s entries. A line that says “with …” holds two QuickBooks lines: add those two in QuickBooks first. Lines that say “held in Goods in Transit” are import costs: QuickBooks counts them as cost of goods sold right away; the hub waits until the goods arrive. At the bottom, the hub’s own cost of sales and net income, which QuickBooks doesn’t have.'],
       ['Download Excel or Print', 'For the accountant or the owners. Admins and Approvers only.']
     ],
     book: null,

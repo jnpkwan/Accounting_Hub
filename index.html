@@ -1052,9 +1052,9 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.77';
+const APP_VERSION = '3.78';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
-const HUB_BUILD = '2026-12-07';
+const HUB_BUILD = '2026-12-10';
 /* The oldest Code.gs this hub works with. */
 const API_NEEDED = 22;
 const IDLE_MS = 3 * 60 * 60 * 1000;
@@ -4056,12 +4056,13 @@ const REP = { d: null, year: 0, totals: {}, years: [], err: '', busy: false };
 const RP_KINDS = [['is', 'Income Statement'], ['bs', 'Balance Sheet'], ['cf', 'Cash Flows'], ['eq', 'Changes in Equity'], ['tb', 'Trial Balance'], ['qb', 'QuickBooks P&L']];
 const RP_ABOUT = { is: ['Profit or loss', 'Did we make money?'], bs: ['Position', 'What we own and what we owe'], cf: ['Cash', 'Where the cash came from and went'], eq: ['Owners', 'What happened to the owners’ stake'], tb: ['The check', 'Every account; debits equal credits'], qb: ['Matching', 'Line by line, as QuickBooks shows it'] };
 const RP_PERS = [['month', 'Month'], ['quarter', 'Quarter'], ['ytd', 'Year to date'], ['year', 'Full year'], ['range', 'Range of months']];
+const RP_SHOWS = [['end', 'Balances at the end'], ['only', 'Only the entries in the period']];
 const RP_CMPS = [['prev', 'Previous period'], ['ly', 'Same period last year'], ['none', 'No comparison']];
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const lastMonth = () => YEAR === THIS_YEAR() ? TODAY().getMonth() + 1 : 12;
 function rpState() {
-  if (!S.rp || S.rp.year !== YEAR) { const m = lastMonth(); S.rp = { year: YEAR, kind: (S.rp || {}).kind || 'is', per: (S.rp || {}).per || 'month', cmp: (S.rp || {}).cmp || 'none', m, q: Math.ceil(m / 3), from: 1, to: m }; }
+  if (!S.rp || S.rp.year !== YEAR) { const m = lastMonth(); S.rp = { year: YEAR, kind: (S.rp || {}).kind || 'is', per: (S.rp || {}).per || 'month', cmp: (S.rp || {}).cmp || 'none', show: (S.rp || {}).show || 'end', m, q: Math.ceil(m / 3), from: 1, to: m }; }
   return S.rp;
 }
 /* The months a choice covers, as [year, month] pairs. */
@@ -4288,11 +4289,13 @@ function rpBuild(r) {
     if (off.some(x => x != null && Math.abs(x) >= 0.005)) add('note', 'Assets less liabilities and equity (should be zero)', off);
     return { rows, P, cur, cmp, asOf: true };
   }
-  // trial balance: each account's balance at the period's end, income and expenses for the year to date
-  const lines = all.map(a => ({ a, v: ends.map(e => C.bal(a.id, e)) })).filter(x => nz(x.v));
+  // trial balance: each account's balance at the period's end, income and expenses for the year to date; or, to check
+  // one month's work on its own, only what the period's entries did to each account (opening balances left out)
+  const only = r.show === 'only';
+  const lines = all.map(a => ({ a, v: only ? P.map(p => C.mv(a.id, p)) : ends.map(e => C.bal(a.id, e)) })).filter(x => nz(x.v));
   lines.forEach(x => add('acct', x.a.name, x.v, x.a.code));
-  const tot = ends.map((e, i) => C.T(e[0]) ? { dr: round2(sum(lines.map(x => Math.max(x.v[i] || 0, 0)))), cr: round2(sum(lines.map(x => Math.max(-(x.v[i] || 0), 0)))) } : null);
-  return { rows, P, cur, cmp, asOf: true, tb: tot };
+  const tot = P.map((p, i) => p.every(([y]) => C.T(y)) ? { dr: round2(sum(lines.map(x => Math.max(x.v[i] || 0, 0)))), cr: round2(sum(lines.map(x => Math.max(-(x.v[i] || 0), 0)))) } : null);
+  return { rows, P, cur, cmp, asOf: !only, tb: tot };
 }
 /* Columns: amounts per period, then the change and the change in percent when comparing. */
 function rpCols(R) {
@@ -4310,7 +4313,7 @@ function rpCells(R, row) {
 }
 const rpFmt = (n, pct) => n == null ? '—' : pct ? `${n < 0 ? '(' : ''}${Math.abs(n * 100).toFixed(1)}%${n < 0 ? ')' : ''}` : Math.abs(n) < 0.005 ? '–' : money(n);
 const RP_TITLE = { is: 'Income Statement', bs: 'Balance Sheet', cf: 'Statement of Cash Flows', eq: 'Statement of Changes in Equity', tb: 'Trial Balance', qb: 'Profit & Loss, in QuickBooks’ lines' };
-const rpTitle = r => RP_TITLE[r.kind];
+const rpTitle = r => r.kind === 'tb' && r.show === 'only' ? 'Trial Balance, this period’s entries only' : RP_TITLE[r.kind];
 const rpMissing = R => [...new Set(R.P.flat().map(x => x[0]))].filter(y => !REP.totals[y]);
 function rpTable(R) {
   const cols = rpCols(R), pctCol = !R.tb && !R.fixed && cols.length === 4 ? 3 : -1;
@@ -4332,7 +4335,7 @@ function reportsPage() {
   const acts = canExport() && REP.d === D && REP.year === YEAR && !REP.err ? `${btn('rp-xlsx', 'Download Excel', 'ghost')}${btn('rp-print', 'Print')}` : '';
   return pageHead('reports', `Income statement, balance sheet, cash flows, changes in equity, trial balance, and a profit and loss in QuickBooks’ own lines to match against QuickBooks, compared with the period before or the same period last year. The Google Sheet also has the ledger, the books of accounts, VAT and aging.`, acts)
     + `<div class="vtabs rp-cards" role="tablist" aria-label="Report">${RP_KINDS.map(([k, l]) => { const [e, q] = RP_ABOUT[k]; return `<button type="button" role="tab" aria-selected="${k === r.kind}" class="vtab${k === r.kind ? ' on' : ''}" data-act="rp-kind" data-id="${k}"><span>${e}</span><b>${l}</b><small>${q}</small></button>`; }).join('')}</div>`
-    + `<div class="toolbar rp-bar"><label class="rp-l">${['bs', 'tb'].includes(r.kind) ? 'As of the end of' : 'Period'}</label><select id="rp-per" aria-label="Period">${RP_PERS.map(([k, l]) => opt(k, l, r.per)).join('')}</select>${pick}
+    + `<div class="toolbar rp-bar">${r.kind === 'tb' ? `<label class="rp-l">Show</label><select id="rp-show" aria-label="Show">${RP_SHOWS.map(([k, l]) => opt(k, l, r.show)).join('')}</select>` : ''}<label class="rp-l">${r.kind === 'bs' || (r.kind === 'tb' && r.show !== 'only') ? 'As of the end of' : 'Period'}</label><select id="rp-per" aria-label="Period">${RP_PERS.map(([k, l]) => opt(k, l, r.per)).join('')}</select>${pick}
       ${r.kind === 'eq' || r.kind === 'qb' ? '' : `<label class="rp-l">Compare with</label><select id="rp-cmp" aria-label="Compare with">${RP_CMPS.map(([k, l]) => opt(k, l, r.cmp)).join('')}</select>`}</div>
     <div id="list">${reportBody()}</div>`;
 }
@@ -7920,7 +7923,7 @@ const GUIDE = {
     what: 'The statements the owners and the accountant read, from the books as they stand.',
     when: 'At month end after closing, and whenever the owners ask how the company is doing.',
     steps: [
-      ['Pick a report', 'Income Statement: did the company make money? Balance Sheet: what it owns and owes on a day. Cash Flows: where the cash came from and went. Changes in Equity: what happened to the owners’ share. Trial Balance: every account’s balance, for the accountant. QuickBooks P&L: the same month, line by line, as QuickBooks shows it.'],
+      ['Pick a report', 'Income Statement: did the company make money? Balance Sheet: what it owns and owes on a day. Cash Flows: where the cash came from and went. Changes in Equity: what happened to the owners’ share. Trial Balance: every account’s balance, for the accountant. Its Show box can switch to Only the entries in the period, to check one month’s work by itself, without the opening balances. QuickBooks P&L: the same month, line by line, as QuickBooks shows it.'],
       ['Pick a period, and what to compare with', 'A month, a quarter, the year so far, or a range. It starts with no comparison; choose the period before or the same period last year to see them side by side.'],
       ['Wait for it', 'The figures come from the Google Sheet. A blue panel says it’s loading; it can take up to a minute, especially the first time. Keep the page open.'],
       ['See what makes up a figure', 'Click any account. All Entries opens with that account and the report’s months: the balance brought forward, every entry with what it was booked against, and the running balance, which ends on the report’s figure. Click an entry’s number to open it. Download Excel gives the accounting firm the same list. Back to Financial Reports returns.'],
@@ -9260,7 +9263,7 @@ const ACT = {
     const r = rpState(), ms = rpMonths(r).filter(([y]) => y === YEAR); if (!ms.length) return;
     // the trial balance and balance sheet show balances on a day, so their breakdown runs from the start of the year to
     // that day; the income statement and cash flows show a period, so theirs is that period
-    const ym = ([y, m]) => `${y}-${String(m).padStart(2, '0')}`, f = r.kind === 'tb' || r.kind === 'bs' ? `${YEAR}-01` : ym(ms[0]), t = ym(ms[ms.length - 1]);
+    const ym = ([y, m]) => `${y}-${String(m).padStart(2, '0')}`, f = r.kind === 'bs' || (r.kind === 'tb' && r.show !== 'only') ? `${YEAR}-01` : ym(ms[0]), t = ym(ms[ms.length - 1]);
     go('journal'); Object.assign(S, { ja: a.id, jm: f === t ? f : `${f}..${t}`, jt: '', q: '', jback: true }); refreshMain(); },
   'je-xlsx': () => canExport() ? jeXlsx() : noExport(),
   'rg-xlsx': () => canExport() ? regXlsx(S.rb) : noExport(),
@@ -9467,7 +9470,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'cf') { S.cf = t.value; refreshMain(); }
   else if (t.id === 'sm') { S.sm = t.value; refreshMain(); }
   else if (t.id === 'ha') { S.ha = t.value; refreshMain(); }
-  else if (/^rp-(per|cmp|m|q|from|to)$/.test(t.id)) { const r = rpState(), k = t.id.slice(3); r[k] = k === 'per' || k === 'cmp' ? t.value : Number(t.value); refreshMain(); }
+  else if (/^rp-(per|cmp|m|q|from|to|show)$/.test(t.id)) { const r = rpState(), k = t.id.slice(3); r[k] = k === 'per' || k === 'cmp' || k === 'show' ? t.value : Number(t.value); refreshMain(); }
   else if (t.id === 'yr') switchYear(t.value);
   else if (t.id === 'cr') { S.cr = t.value; refreshMain(); }
   else if (t.id === 'lu' || t.id === 'ld') { LOG.q = val('lq'); LOG.user = val('lu'); LOG.days = Number(val('ld')) || 0; loadLog(); }

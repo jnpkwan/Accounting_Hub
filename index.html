@@ -1052,7 +1052,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.79';
+const APP_VERSION = '3.80';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-12-12';
 /* The oldest Code.gs this hub works with. */
@@ -2947,6 +2947,7 @@ function docForm(kind, v0, mode = 'new') {
     if (!isBill && !isPT && v.checkDate && v.date && v.checkDate < v.date) warn.push('The check is dated before the voucher.');
     const dw = dateWarn(isPT ? v.checkDate : v.date, isBill ? (isDM ? 'memo date' : 'invoice date') : isPT ? 'transfer date' : 'voucher date'); if (dw) warn.push(dw);
     const vs = vatSlip(); if (vs) warn.push(`${vs} Tick VAT on the lines that carry it, if the invoice shows it.`);
+    const sl = slips(); if (sl) warn.push(sl);
     warn.push(...budgetWarnings(c.entry, self));
     document.getElementById('f-taxwarn').textContent = warn.join(' ');
     const lines = c.entry.filter(e => e.dr || e.cr), has = c.gross || c.billsPaid;
@@ -3000,6 +3001,10 @@ function docForm(kind, v0, mode = 'new') {
     return taxSlips({ payeeId: pc ? pc.id : '', payeeName: v.payeeName, tin: v.tin, date: v.date, lines: v.lines.map(l => ({ accountId: l.accountId, amount: numIn(l.amount) })), vatable: v.vatable, atc: v.atc, currency: v.currency, id: self }).vat;
   };
   const vatStop = () => { const vs = vatSlip(); if (!vs || vatAck === vs) return ''; vatAck = vs; return `${vs} Tick VAT on the lines that carry it, or press Save again if this invoice has no VAT.`; };
+  // a payee's account going the other way from all their others, and duties without the import VAT apart: asked once
+  let slipAck = '';
+  const slips = () => { const pc = contactByName(v.payeeName), ls = v.lines.filter(l => l.accountId && numIn(l.amount) > 0); return [habitSlip(pc ? pc.id : '', ls, self), dutySlip(ls)].filter(Boolean).join(' '); };
+  const slipStop = () => { const t = slips(); if (!t || slipAck === t) return ''; slipAck = t; return `${t} Press Save again if it’s right.`; };
   let ptypeTouched = false;
   const syncPayeeType = () => {
     const pc = contactByName(v.payeeName), need = !!v.payeeName && (!pc || !isPayee(pc));
@@ -3079,6 +3084,7 @@ function docForm(kind, v0, mode = 'new') {
       if (v.date > firstPay) return `${payers} paid this bill on ${fdate(firstPay)}, so the invoice date can’t be later than that.`;
     }
     const vstop = vatStop(); if (vstop) return vstop;
+    const sstop = slipStop(); if (sstop) return sstop;
     const bstop = budgetGate(c.entry, self, budgetAck); if (bstop) return bstop;
     return save('saveBill', () => {
       const p = savePayee(c);
@@ -3130,6 +3136,7 @@ function docForm(kind, v0, mode = 'new') {
     };
     if (c.pays.some(x => clearingPeso(x))) { const c2 = calc({ ...v, bills: c.pays.map(x => ({ billId: x.billId, amount: x.amount, peso: clearingPeso(x) || undefined })) }); Object.assign(c, { entry: c2.entry, fxDiff: c2.fxDiff, dr: c2.dr, cr: c2.cr }); }
     const vstop = vatStop(); if (vstop) return vstop;
+    const sstop = slipStop(); if (sstop) return sstop;
     const bstop = budgetGate(c.entry, self, budgetAck); if (bstop) return bstop;
     let id = self;
     return save(isPT ? 'saveTransfer' : 'saveVoucher', () => {
@@ -4011,6 +4018,37 @@ function taxSlips(d, strict, ix) {
   return out;
 }
 /* What to look at before locking a month: anything that saved but probably isn't what was meant. */
+/* ---------- Catching wrong entries (v3.80) ----------
+   Three slips found in the September 2026 test, each asked about once at Save (press Save again if it's right) and
+   listed again in Check Before Locking:
+   1. A payee whose every other bill or voucher went one way (to a shipment, or to expenses) and this one the other.
+   2. Duties with no Input VAT line beside them: Customs' import entry shows the VAT apart, and it isn't a cost.
+   3. A shipment with port or delivery charges (so it has landed) that isn't received yet: until it is, its cost isn't
+      in inventory and the month-end inventory books the wrong cost of sales. */
+const habitKind = id => isTransit(id) ? 'T' : ['Expense', 'Cost of Goods Sold', 'Other Expense'].includes((acct(id) || {}).type) ? 'X' : '';
+function habitSlip(payeeId, lines, selfId) {
+  if (!payeeId) return '';
+  const others = [...D.bills.filter(b => b.payeeId === payeeId && b.id !== selfId && own(b) && live(b) && !isMemo(b)), ...D.vouchers.filter(x => x.payeeId === payeeId && x.id !== selfId && own(x) && live(x))]
+    .map(d => [...new Set((d.lines || []).map(l => habitKind(l.accountId)).filter(Boolean))]).filter(k => k.length);
+  const kinds = new Set(others.flat()); if (kinds.size !== 1) return '';
+  const usual = [...kinds][0], odd = lines.find(l => l.accountId && habitKind(l.accountId) && habitKind(l.accountId) !== usual);
+  if (!odd) return '';
+  const name = (contact(payeeId) || {}).name || 'this payee';
+  return usual === 'T' ? `Every other bill from ${name} went to ${transitWord()} under a shipment, but this one goes to ${acctName(odd.accountId)}. If it’s for an import, charge it to the shipment instead.`
+    : `Every other bill from ${name} went to expenses, but this one goes to ${acctName(odd.accountId)} under a shipment. If it isn’t an import cost, choose the expense instead.`;
+}
+const DUTY_RE = /\bdut(y|ies)\b/i;
+function dutySlip(lines) {
+  const d = lines.find(l => l.accountId && DUTY_RE.test((acct(l.accountId) || {}).name || ''));
+  if (!d || lines.some(l => l.accountId === D.control.inputVat)) return '';
+  return `${acctName(d.accountId)} is for the duties only. The import entry shows the VAT apart: put the VAT on its own line to ${acctName(D.control.inputVat)}, with the import entry no., so it’s claimed as Input VAT and not counted as the goods’ cost.`;
+}
+const ARRIVAL_RE = /destination|arrastre|stevedor|brokerage|trade facilitation|customs|\bport\b|demurrage|\bdut(y|ies)\b|trucking/i;
+/* Shipments not received with a port or delivery charge dated on or before a day: they've landed. */
+function arrivedNotReceived(end) {
+  const docs = journal().filter(d => d.date <= end);
+  return (D.shipments || []).filter(s => !receiptsOf(s.id).some(live) && docs.some(d => d.lines.some(l => l.tag === s.id && (l.dr || 0) > 0 && ARRIVAL_RE.test((acct(l.acct) || {}).name || ''))));
+}
 function monthExceptions(ym) {
   const end = eom(ym), inM = d => d && d.startsWith(ym), out = [], ix = payeeIndex();
   const add = (x, ref, who, msg) => out.push({ date: x.date, ref, who: who || '', msg });
@@ -4018,12 +4056,18 @@ function monthExceptions(ym) {
     const t = taxSlips(b, true, ix), ref = `Bill ${b.ref}`;
     if (t.vat) add(b, ref, b.payeeName, `Saved without VAT. ${t.vat}`);
     if (t.ewt) add(b, ref, b.payeeName, `Saved without withholding. ${t.ewt}`);
+    const h = habitSlip(b.payeeId, b.lines || [], b.id), du = dutySlip(b.lines || []);
+    if (h) add(b, ref, b.payeeName, h);
+    if (du) add(b, ref, b.payeeName, du);
   });
   D.vouchers.filter(v => own(v) && live(v) && inM(entryDate(v))).forEach(v => {
     const t = taxSlips(v, true, ix), g = pesoOf(v, sum(taxedLines(v.lines).map(l => l.amount)));
     if (g >= UNBILLED_LIMIT) add(v, v.cv, v.payeeName, `${peso(g)} paid as items without a bill. If ${v.payeeName} sent an invoice, enter it as a bill and tick it on the voucher.`);
     if (t.vat) add(v, v.cv, v.payeeName, `Saved without VAT. ${t.vat}`);
     if (t.ewt) add(v, v.cv, v.payeeName, `Saved without withholding. ${t.ewt}`);
+    const h = habitSlip(v.payeeId, v.lines || [], v.id), du = dutySlip(v.lines || []);
+    if (h) add(v, v.cv, v.payeeName, h);
+    if (du) add(v, v.cv, v.payeeName, du);
   });
   const all = [...D.bills.filter(b => own(b)).map(b => [b, isMemo(b) ? `Debit memo ${b.ref}` : `Bill ${b.ref}`, b.payeeName]), ...D.vouchers.filter(own).map(v => [v, v.cv, v.payeeName]),
     ...(D.pettyCash || []).map(x => [x, x.no, x.paidTo]), ...(D.liquidations || []).map(x => [x, x.no, (contact(x.employee) || {}).name])];
@@ -4036,6 +4080,7 @@ function monthExceptions(ym) {
       if (n) out.push({ date: d.date, ref: d.ref, who: d.contact, msg: `${peso(n)} charged to shipment ${s.no} after it was received on ${fdate(r.last)}. It now shows a cost difference: clear it, or move the cost.` });
     });
   });
+  arrivedNotReceived(end).forEach(s => out.push({ date: end, ref: `Shipment ${s.no}`, who: '', msg: `Has port or delivery charges by ${fdate(end)} but isn’t received. Receive it with its landed cost, so it’s in inventory before the month-end inventory is entered.` }));
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref));
 }
 function exceptionsBlock(ym) {
@@ -7017,17 +7062,20 @@ function countForm(j0, ym0) {
     ${F('ct-no', 'Count no.', inp('ct-no', x.no, 'text', 'autocomplete="off"'))}
     ${F('ct-ym', 'Month end', `<select id="ct-ym" ${edit ? 'disabled' : ''}>${(edit ? [x.ym] : countMonths()).map(m => opt(m, `${monthLabel(m)} (${fdate(eom(m))})`, x.ym)).join('')}</select>`)}
     ${F('ct-amt', 'Month-end inventory value (₱) ' + tip('The cost of everything on hand at month end, from the inventory system’s stock report. The hub books the cost of goods sold from the difference.'), inp('ct-amt', x.amount, 'number', 'step="0.01" min="0" inputmode="decimal"'), 'span2')}
-  </div><div class="tbl-wrap" style="margin-top:16px"><table class="compact"><tbody id="ct-calc"></tbody></table></div>
+  </div><div class="tbl-wrap" style="margin-top:16px"><table class="compact"><tbody id="ct-calc"></tbody></table></div><p class="warnline" id="ct-arrived"></p>
   <div class="section" style="margin-top:16px"><h3>Accounting entry</h3><div class="entry" id="ct-entry"></div></div>
   <div style="margin-top:16px">${F('ct-notes', 'Notes (optional)', `<textarea id="ct-notes">${esc(x.notes)}</textarea>`)}</div>`;
   const read = () => Object.assign(x, { no: val('ct-no'), ym: val('ct-ym'), amount: val('ct-amt'), notes: document.getElementById('ct-notes').value.trim() });
   const book = () => acctBalance(inv, eom(x.ym), self);
+  let arrAck = '';
   const update = () => {
     read();
     const b = book(), c = calcCount(x, b);
     document.getElementById('ct-calc').innerHTML = `<tr><td>${esc(acctName(inv))} per books on ${fdate(eom(x.ym))}<span class="sub">Opening, plus shipments received and anything else posted to it, through the month.</span></td><td class="num">${money(b)}</td></tr>
       <tr><td>Less month-end inventory</td><td class="num">${x.amount === '' ? '' : `(${money(numIn(x.amount))})`}</td></tr>
       <tr><td><b>Cost of goods sold for ${monthLabel(x.ym)}</b>${c.cogs < 0 ? '<span class="sub">Negative: the inventory is more than the books. Check for a shipment not yet received.</span>' : ''}</td><td class="num"><b>${x.amount === '' ? '' : money(c.cogs)}</b></td></tr>`;
+    const arr = arrivedNotReceived(eom(x.ym)), aw = document.getElementById('ct-arrived');
+    if (aw) aw.textContent = arr.length ? `${plural(arr.length, 'shipment')} landed by ${fdate(eom(x.ym))} but ${arr.length === 1 ? 'isn’t' : 'aren’t'} received: ${arr.map(s => s.no).join('; ')}. Receive ${arr.length === 1 ? 'it' : 'them'} first, or the goods are in the count but not in the books, and cost of sales comes out too low.` : '';
     document.getElementById('ct-entry').innerHTML = x.amount !== '' && c.cogs ? entryTable(c.entry) : '<p class="hint">Enter the inventory value to see the entry.</p>';
   };
   openModal(edit ? `Edit ${esc(j0.no)}` : 'Enter Month-End Inventory', body, () => {
@@ -7039,6 +7087,8 @@ function countForm(j0, ym0) {
     if (!edit && !countable(x.ym)) return `${monthLabel(x.ym)} isn’t over yet. Count it from ${fdate(eom(x.ym))}.`;
     if (isLocked(date) || (edit && isLocked(j0.date))) return lockedMsg();
     const other = countOf(x.ym); if (other && other.id !== self) return `${monthLabel(x.ym)} already has a month-end inventory, ${other.no}. Edit that one.`;
+    const arr = arrivedNotReceived(date).map(s => s.no).join('; ');
+    if (arr && arrAck !== arr) { arrAck = arr; return `Not received yet, though they’ve landed: ${arr}. Receive them first so the books have their cost. Press Save again to enter the inventory anyway.`; }
     const rec = { no: x.no, date, kind: 'Count', name: '', memo: `Month-end inventory, ${monthLabel(x.ym)}`, from: '', to: '', amountOut: 0, amountIn: 0, rate: 0, charges: 0, refNo: '', notes: x.notes, shipment: '', amount: round2(n), entry: c.entry.filter(e => e.dr || e.cr) };
     if (!rec.entry.length) return 'The count equals the books, so there’s no cost of goods sold to book this month.';
     return save('saveCount', () => { if (edit) Object.assign(journalOf(self), rec); else D.journals.push({ id: nextId('j'), ...rec, reverses: '', ...stamp }); }, () => toast(`${monthLabel(x.ym)} month-end inventory saved`));
@@ -7740,7 +7790,7 @@ const GUIDE = {
       rows: [['720-010 · Rental Expense', 50000, 0], ['140-010 · Input VAT', 6000, 0], ['220-020 · Expanded Withholding Tax Payable', 0, 2500], ['210-020 · Accounts Payable - Others', 0, 53500]],
       note: 'The rent is a cost. The VAT is tax the company can claim back. The EWT is tax the company now owes the BIR for Prime Realty. What’s left, ₱53,500, is what the company owes Prime Realty.' },
     shows: ['Rental Expense: on the Income Statement, under General and administrative expenses.', 'Input VAT and the payables: on the Balance Sheet, until they’re paid or filed.', 'The bill: on Unpaid Bills in the Google Sheet, and on the purchase book.'],
-    watch: ['Don’t enter the same invoice twice. The hub refuses a second bill with the same invoice no. from the same payee.', 'Use the invoice date, not today’s date.', 'Goods for an import go to the Goods in Transit accounts and the shipment, not to Inventories. See Shipments.', 'A bill in dollars or yuan has no Philippine VAT or withholding. The VAT on an import comes from Customs, on the broker’s bill.']
+    watch: ['Don’t enter the same invoice twice. The hub refuses a second bill with the same invoice no. from the same payee.', 'Use the invoice date, not today’s date.', 'Goods for an import go to the Goods in Transit accounts and the shipment, not to Inventories. See Shipments.', 'A bill in dollars or yuan has no Philippine VAT or withholding. The VAT on an import comes from Customs, on the broker’s bill.', 'If a payee’s bills always went to a shipment and this one goes to an expense (or the other way round), Save stops once and asks. Fix the account, or press Save again if it’s right.', 'Duties and the VAT on an import are two lines: the duties to the shipment, the VAT to Input VAT with the import entry no. A duties line without an Input VAT line stops Save once to ask.']
   },
   vouchers: { who: 'everyday',
     what: 'A check voucher pays bills by check. It’s the paper the check is attached to, signed by whoever prepared, checked and approved it.',
@@ -7874,7 +7924,7 @@ const GUIDE = {
       rows: [['131-010 · Goods in Transit - Supplier Cost', 200000, 0], ['210-010 · Accounts Payable - Trade', 0, 200000], ['131-020 · Goods in Transit - Ocean Freight', 20000, 0], ['210-020 · Accounts Payable - Others', 0, 20000], ['', null, null], ['130-010 · Inventories', 220000, 0], ['131-010 · Goods in Transit - Supplier Cost', 0, 200000], ['131-020 · Goods in Transit - Ocean Freight', 0, 20000]],
       note: 'While the goods are on the way, their cost waits in Goods in Transit. Receiving moves the whole ₱220,000 into stock, so the freight becomes part of what the goods cost.' },
     shows: ['Goods in Transit and Inventories on the Balance Sheet.', 'The Cost of Sales schedule in the Google Sheet.'],
-    watch: ['A freight bill that comes after the goods were received still goes to the shipment; the page then shows a cost difference to clear.']
+    watch: ['A freight bill that comes after the goods were received still goes to the shipment; the page then shows a cost difference to clear.', 'Once a shipment has a port, brokerage, duties or delivery charge, the hub counts it as landed. Until it’s received, Home’s month-end close shows it, and entering the month-end inventory asks first: the goods would be on the shelf but not in the books.']
   },
   counts: { who: 'everyday',
     what: 'At each month end someone counts what’s in the warehouse and works out its value. The hub compares that with what the books say should be there; the difference is what was sold, the cost of goods sold.',
@@ -7884,7 +7934,7 @@ const GUIDE = {
       rows: [['510-010 · Cost of Goods Sold', 100000, 0], ['130-010 · Inventories', 0, 100000]],
       note: 'The ₱100,000 that’s no longer on the shelf was sold (or lost), so it becomes a cost against this month’s sales.' },
     shows: ['Cost of Goods Sold on the Income Statement, right under sales; sales less this is the gross profit.', 'Inventories on the Balance Sheet.'],
-    watch: ['If a bill or receipt for the month comes in after the inventory is entered, the list says so. View it and choose Save again.']
+    watch: ['If a bill or receipt for the month comes in after the inventory is entered, the list says so. View it and choose Save again.', 'Receive every shipment that landed in the month first. If one isn’t received, Save stops once and names it.']
   },
   gj: { who: 'everyday',
     what: 'For anything no other page covers: an expense used but not billed yet (an accrual), a correction, moving an amount from one account to another.',
@@ -8959,6 +9009,7 @@ function closeTracker() {
   const steps = [];
   const dep = get('dep')[0]; if (dep) steps.push({ t: 'Depreciation booked', ok: dep.state === 'ok', page: 'assets' });
   const recs = get('rec-'); if (recs.length) steps.push({ t: `Banks reconciled (${recs.filter(c => c.state === 'ok').length} of ${recs.length})`, ok: recs.every(c => c.state === 'ok'), page: 'recon' });
+  if (canSee('shipments')) { const n = arrivedNotReceived(end).length; steps.push({ t: n ? `Landed shipments received (${n} not yet)` : 'Landed shipments received', ok: !n, page: 'shipments' }); }
   if (canSee('counts')) steps.push({ t: 'Month-end inventory in', ok: !!countOf(ym), page: 'counts' });
   const ties = hc.filter(c => c.state === 'off'); steps.push({ t: ties.length ? `Books tie (${ties.length} off)` : 'Books tie', ok: !ties.length, page: 'health' });
   steps.push({ t: 'Month locked', ok: (D.lockedThrough || '') >= end, page: 'summary' });

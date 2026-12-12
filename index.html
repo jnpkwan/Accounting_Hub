@@ -660,6 +660,8 @@ table.rp tr.rp-note td{color:#A52A24;background:#FCEBEA!important;font-weight:70
 .ship-list td.num{white-space:nowrap}.ship-list td.num .sub{display:block;margin-top:3px;font-size:13px}
 .ship-list td .sl-no{white-space:normal!important}
 .ship-list tr.ship-row{cursor:pointer}.ship-list tr.ship-row:hover td{background:var(--sky)}
+/* a list row with a View opens on a click anywhere on it (v3.81) */
+tbody tr:has(.acts [data-act^="view-"]){cursor:pointer}tbody tr:has(.acts [data-act^="view-"]):hover td{background:var(--sky)}
 .tbl-wrap .ship-list td:not(.num)>.sub{display:block;margin:3px 0 0}
 .ship-list .sl-no{word-break:break-all}
 .sl-ac{display:block;font-size:13.5px;line-height:1.35;color:var(--ink)}.sl-ac+.sl-ac{margin-top:3px}
@@ -1052,7 +1054,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.80';
+const APP_VERSION = '3.81';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-12-12';
 /* The oldest Code.gs this hub works with. */
@@ -8087,7 +8089,7 @@ const GUIDE_START = `
     <li><b>Small cash:</b> <b>petty cash vouchers</b> and <b>cash advances</b>, settled with resibos.</li>
     <li><b>Month end:</b> the month-end inventory, depreciation, accruals, the bank reconciliation, Books Health, then lock the month.</li></ol>
   <h3>One way into every document</h3>
-  <p>Every list has one button per row: <b>View</b>. Everything you can do to a document, Edit, Print, Void, Approve, Pay back, Receive, Mark cleared, is inside it, in the same place every time. Anything that changes the books takes two steps, open it and then act, so a stray click can’t change anything.</p>
+  <p>Every list has one button per row: <b>View</b>. Clicking anywhere on the row does the same. Everything you can do to a document, Edit, Print, Void, Approve, Pay back, Receive, Mark cleared, is inside it, in the same place every time. Anything that changes the books takes two steps, open it and then act, so a stray click can’t change anything.</p>
   <p>Every document opens the same way. At the top: what it is and its date, who it’s for, and its one figure (Payable, Received, Total…) in large blue. Then the facts, then the accounting entry: each account’s code in a blue tag, the credits indented under the debits, and <b>Balanced</b> on the total line when debits equal credits. Check vouchers show as the printed voucher, enlarged on screen.</p>
   <h3>Where it all lives</h3>
   <p>The hub is where you work. Every save goes straight to the company’s Google Sheet, which holds the complete books and the reports for the accounting firm. A copy of the Sheet is made every night.</p>`;
@@ -9479,8 +9481,18 @@ addEventListener('popstate', e => {
   const p = st.page || hashPage();
   if (p && p !== S.page) go(p, true);
 });
+/* A click anywhere on a list row that has a View opens it, as View does (Justin, v3.81). Opening changes nothing, so
+   it isn't a one-click change to the books. Buttons, links and boxes in the row keep their own job, and a click that
+   ends a text selection (copying a number) doesn't open anything. */
+const rowView = e => {
+  if (e.target.closest('[data-act], a, button, input, select, textarea, label, summary')) return null;
+  const tr = e.target.closest('tbody tr'); if (!tr) return null;
+  if (String(window.getSelection ? window.getSelection() : '').trim()) return null;
+  const vs = tr.querySelectorAll('.acts [data-act^="view-"]');
+  return vs.length === 1 ? vs[0] : null;
+};
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]');
+  const b = e.target.closest('[data-act]') || rowView(e);
   if (!b) return;
   const f = ACT[b.dataset.act];
   if (!f) return;

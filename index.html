@@ -392,6 +392,22 @@ tr.att-red>td:first-child{box-shadow:inset 5px 0 0 #A52A24}tr.att-yellow>td:firs
 .pb .vtab.static:hover{border-bottom-color:transparent}
 .pb .vtab.vt-red b,.pb .vtab.vt-red small{color:#F4908A}.pb .vtab.vt-yellow small{color:#FFC62E}.pb .vtab.vt-green small{color:var(--green3)}
 @media (max-width:760px){.pb{padding:16px 16px 12px;border-radius:14px}.pb-title{font-size:24px}.pb .vtabs{grid-template-columns:repeat(2,minmax(0,1fr))}.pb .vtab{padding:10px 10px 6px 0;margin-right:10px}.pb .vtab b{font-size:17px}.pb .vtab span{font-size:9.5px}}
+/* Phones and tablets (no hover to show they're clickable): the view cards are tiles, like Financial Reports' cards,
+   each with a › so it reads as something to tap; the chosen one is white with a green base (v3.82). Home's figures
+   (static) stay plain. */
+@media (max-width:760px),(hover:none){
+  .pb .vtabs:not(.rp-cards){gap:10px;border-top:0;margin-top:14px}
+  .pb .vtab:not(.static){position:relative;margin:0;padding:12px 30px 12px 14px;border:1.5px solid rgba(168,187,219,.4);border-radius:14px;background:rgba(255,255,255,.06)}
+  .pb .vtab:not(.static)::after{content:'›';position:absolute;right:12px;top:50%;transform:translateY(-50%);font:700 24px/1 var(--display);color:var(--blue3)}
+  .pb .vtab:not(.static):active{background:rgba(255,255,255,.14)}
+  .pb .vtab.on:not(.static){background:#fff;border-color:#fff;box-shadow:inset 0 -5px 0 var(--green),0 8px 20px rgba(0,0,0,.25)}
+  .pb .vtab.on:not(.static) span{color:var(--green7)}.pb .vtab.on:not(.static) b{color:var(--ink)}.pb .vtab.on:not(.static) small{color:var(--carbon)}
+  .pb .vtab.on:not(.static)::after{color:var(--green7)}
+  .pb .vtab.on.vt-red:not(.static) b,.pb .vtab.on.vt-red:not(.static) small{color:#A52A24}.pb .vtab.on.vt-yellow:not(.static) small{color:#8A5A00}.pb .vtab.on.vt-green:not(.static) small{color:var(--green7)}
+  html.dark .pb .vtab:not(.static):not(.on){background:rgba(255,255,255,.06)!important;border-color:#444!important}
+  html.dark .pb .vtab.on:not(.static){background:#fff!important;border-color:#fff!important}
+  html.dark .pb .vtab.on:not(.static){color-scheme:light;--ink:#10213B;--carbon:#2C2C2C;--green7:#1A713E;--muted:#6E6E6E}
+}
 .card{border-radius:16px;padding:28px 32px;margin-bottom:24px;background:#fff;box-shadow:var(--rest)}
 .card h2{font-size:18px;margin-bottom:16px}
 tr.jfirst td{border-top:2px solid var(--blue1)}
@@ -1054,9 +1070,9 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.81';
+const APP_VERSION = '3.82';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
-const HUB_BUILD = '2026-12-12';
+const HUB_BUILD = '2026-12-13';
 /* The oldest Code.gs this hub works with. */
 const API_NEEDED = 22;
 const IDLE_MS = 3 * 60 * 60 * 1000;

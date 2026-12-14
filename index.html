@@ -1079,7 +1079,7 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.83';
+const APP_VERSION = '3.84';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
 const HUB_BUILD = '2026-12-14';
 /* The oldest Code.gs this hub works with. */
@@ -2529,7 +2529,7 @@ const NAV = [
     { id: 'transfers', label: 'Bank Transfers' }] },
   { group: 'Receivables', items: [{ id: 'invoices', label: 'Sales Invoices' }, { id: 'collections', label: 'Collections' }] },
   { group: 'Cash and Bank', items: [{ id: 'checks', label: 'Check Monitoring' }, { id: 'petty', label: 'Petty Cash' }, { id: 'advances', label: 'Cash Advances', title: 'Cash Advances and Liquidations' }, { id: 'recon', label: 'Bank Reconciliation' }] },
-  { group: 'Inventory', items: [{ id: 'shipments', label: 'Shipments', title: 'Shipments and Landed Cost' }, { id: 'counts', label: 'Month-End Inventory' }, { label: 'Deliveries', soon: true }] },
+  { group: 'Inventory', items: [{ id: 'shipments', label: 'Shipments' }, { id: 'counts', label: 'Month-End Inventory' }, { label: 'Deliveries', soon: true }] },
   { group: 'Books', items: [{ id: 'gj', label: 'General Journal' }, { id: 'journal', label: 'All Entries' }, { id: 'summary', label: 'Monthly Summary' }, { id: 'budgets', label: 'Budgets', needAny: ['reports.view', 'budgets.edit'] }, { id: 'assets', label: 'Fixed Assets' }, { id: 'reports', label: 'Financial Reports', need: 'reports.view' }] },
   { group: 'Help and Checks', items: [{ id: 'help', label: 'How to Use the Hub' }, { id: 'health', label: 'Books Health' }, { id: 'log', label: 'Change Log' }] },
   // one Setup item in the sidebar; its tabs are pages of their own (under: 'setup'), with their own permissions
@@ -6904,7 +6904,7 @@ function shipmentRow(s) {
 }
 function shipmentsPage() {
   const acts = canBooks('inventory.edit') ? btn('new-shipment', 'New shipment') : ''; // receiving and clearing are done from inside a shipment, after looking at its costs
-  return pageHead('shipments', `Bills and payments for an import post to ${esc(transitWord())} under its shipment, one account per kind of cost. When it arrives, enter its landed cost from the costing system and it moves into inventory.`, acts)
+  return pageHead('shipments', `Bills and payments for an import post to ${esc(transitWord())} under its shipment, one account per kind of cost. When it arrives, Receive moves what’s booked into inventory; check it against the costing system first.`, acts)
     + ((D.shipments || []).length ? shipmentTabs() : '') + `<div class="toolbar"><input id="q" type="search" placeholder="Search shipment no., description" value="${esc(S.q)}" aria-label="Search"></div>
     <div id="list">${shipmentList()}</div>`;
 }
@@ -7003,17 +7003,23 @@ function receiptForm(j0, sid, clear) {
   const body = `<div class="fields">
     ${F('r-no', 'Receipt no.', inp('r-no', x.no, 'text', 'autocomplete="off"'))}${F('r-date', clear ? 'Date' : 'Date received in the warehouse', inp('r-date', x.date, 'date'))}
     ${F('r-ship', 'Shipment', `<select id="r-ship">${list.map(s => opt(s.id, `${s.no}${s.desc ? ` · ${s.desc}` : ''}`, x.shipment)).join('')}</select>`, 'span2')}
-    ${F('r-amt', clear ? 'Cost difference to inventory (₱)' : 'Landed cost, from the costing system (₱)', inp('r-amt', x.amount, 'number', `step="0.01" inputmode="decimal"${clear ? ' readonly' : ''}`), 'span2')}
+    ${F('r-amt', clear ? 'Cost difference to inventory (₱)' : 'Landed cost (₱)', inp('r-amt', x.amount, 'number', `step="0.01" inputmode="decimal"${clear ? ' readonly' : ''}`), 'span2')}
     ${F('r-memo', 'Memo', inp('r-memo', x.memo, 'text'), 'span2')}
   </div><p class="hint" id="r-note" style="margin-top:8px"></p>
   <div class="section" style="margin-top:16px"><h3>Accounting entry</h3><div class="entry" id="r-entry"></div></div>
   <div style="margin-top:16px">${F('r-notes', 'Notes (optional)', `<textarea id="r-notes">${esc(x.notes || '')}</textarea>`)}</div>`;
   let autoMemo = x.memo;
+  // a new receipt starts at what's booked to the shipment; picking another shipment refills it, unless it was typed over
+  let autoAmt = '', lastShip = edit || clear ? x.shipment : null;
   const read = () => Object.assign(x, { no: val('r-no'), date: val('r-date'), shipment: val('r-ship'), amount: val('r-amt'), memo: val('r-memo'), notes: document.getElementById('r-notes').value.trim() });
   const parts = () => shipParts(x.shipment, null, self), calc = () => calcReceipt(x, D.control, parts(), clear);
   const update = () => {
     read();
     if (clear) { const n = round2(sum(Object.values(parts()))); document.getElementById('r-amt').value = n.toFixed(2); x.amount = n.toFixed(2); }
+    else if (x.shipment !== lastShip) {
+      lastShip = x.shipment;
+      if (x.amount === '' || x.amount === autoAmt) { const b = tagBalance(x.shipment, null, self); autoAmt = b > 0 ? b.toFixed(2) : ''; document.getElementById('r-amt').value = autoAmt; x.amount = autoAmt; }
+    }
     const s = shipmentOf(x.shipment), c = calc(), left = tagBalance(x.shipment, null, self), after = round2(left - c.a);
     const mm = document.getElementById('r-memo'), want = s ? `${clear || c.a < 0 ? 'Cost difference' : 'Landed cost'} of shipment ${s.no}` : '';
     if (!mm.value.trim() || mm.value.trim() === autoMemo) { mm.value = want; autoMemo = want; x.memo = want; }
@@ -7945,7 +7951,7 @@ const GUIDE = {
     steps: [
       ['New shipment', 'Its number and a short description.'],
       ['Bills', 'On Supplier Bills, each line goes to a Goods in Transit account (131-…) and names the shipment.'],
-      ['Receive', 'When the goods are in the warehouse: View the shipment, check its costs by line, then Receive and type the landed cost from the costing system. It moves into Inventories. A cost difference is cleared from the same View.']
+      ['Receive', 'When the goods are in the warehouse: View the shipment, check its costs by line, then Receive. The landed cost is already filled in with everything booked to the shipment. If the costing system’s total is different, type that instead. It moves into Inventories. Whatever is left on the shipment is a cost difference, cleared from the same View.']
     ],
     book: { say: 'Goods of ₱200,000 and ocean freight of ₱20,000, then received.',
       rows: [['131-010 · Goods in Transit - Supplier Cost', 200000, 0], ['210-010 · Accounts Payable - Trade', 0, 200000], ['131-020 · Goods in Transit - Ocean Freight', 20000, 0], ['210-020 · Accounts Payable - Others', 0, 20000], ['', null, null], ['130-010 · Inventories', 220000, 0], ['131-010 · Goods in Transit - Supplier Cost', 0, 200000], ['131-020 · Goods in Transit - Ocean Freight', 0, 20000]],

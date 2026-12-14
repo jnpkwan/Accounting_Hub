@@ -234,11 +234,20 @@ tr.att-red>td:first-child{box-shadow:inset 3px 0 0 #D63C34}tr.att-yellow>td:firs
 .hb .qhelp{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
 .hb-nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:30px;border-top:1px solid rgba(168,187,219,.35)}
 .hb-num{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0;padding:22px 26px 20px 0}
-.hb-num:nth-child(odd){border-right:1px solid rgba(168,187,219,.35)}.hb-num:nth-child(even){padding-left:28px}.hb-num:nth-child(-n+2){border-bottom:1px solid rgba(168,187,219,.35)}
+.hb-num:nth-child(odd){border-right:1px solid rgba(168,187,219,.35)}.hb-num:nth-child(even){padding-left:28px;padding-right:0}.hb-num:nth-child(-n+2){border-bottom:1px solid rgba(168,187,219,.35)}
 @container (min-width:1240px){.hb-nums{grid-template-columns:repeat(4,minmax(0,1fr))}.hb-num,.hb-num:nth-child(n){border:0;padding:22px 24px 6px;border-left:1px solid rgba(168,187,219,.35)}.hb-num:first-child{border-left:0;padding-left:0}}.hb-num:hover b,.hb-num:focus-visible b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 .hb-num span{font:700 12.5px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--blue1)}
 .hb-num b{font:800 36px/1.1 var(--display);letter-spacing:-.01em;color:#fff;font-variant-numeric:tabular-nums}.hb-num small{font:600 15px/1.45 var(--body);color:var(--blue3)}
 .hb-num.bad b,.hb-num.bad small{color:#F4908A}.hb-num.warn small{color:#FFC62E}
+/* Big figures never run past their box (v3.83): each box is a size container, and the figure shrinks with the box's
+   width (a ₱15,941,314.15 takes about 8.6 em), never above its own size. All boxes in a row are the same width, so
+   their figures stay the same size. */
+.hb-num,.vtab:not(.rp-cards .vtab){container-type:inline-size}
+.hb-nums .hb-num b{font-size:min(36px,10cqi)}
+@container (min-width:1240px){.hb-num:first-child{padding-right:48px}}
+.vtab:not(.rp-cards .vtab) b{font-size:min(26px,10cqi);white-space:nowrap}
+.pb .vtab:not(.rp-cards .vtab) b{font-size:min(24px,10cqi)}
+@media (max-width:760px){.hb-nums .hb-num b{font-size:min(30px,10cqi)}.pb .vtab:not(.rp-cards .vtab) b{font-size:min(17px,10cqi)}.vtab:not(.rp-cards .vtab):not(.pb .vtab) b{font-size:min(15px,10cqi)}}
 .td-head{display:flex;align-items:flex-end;justify-content:space-between;margin:0 0 12px}.td-eye{margin:0 0 4px;font:700 13px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--green7)}
 .td-title{margin:0;font:800 30px/1.1 var(--display);letter-spacing:-.02em;color:var(--blue)}
 .tj{display:grid;grid-template-columns:165px minmax(0,1fr);border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--rest);margin-bottom:12px}
@@ -376,7 +385,7 @@ tr.att-red>td:first-child{box-shadow:inset 5px 0 0 #A52A24}tr.att-yellow>td:firs
 .pb .btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45)}.pb .btn.ghost:hover,.pb .btn.ghost:focus-visible{background:var(--green7);box-shadow:inset 0 0 0 1.5px var(--green7)}
 .pb .btn.link{background:transparent;color:#fff}.pb .btn.link:hover,.pb .btn.link:focus-visible{background:var(--green7);color:#fff}
 .pb .btn:hover,.pb .btn:focus-visible,.hb .btn:hover,.hb .btn:focus-visible{transform:translateY(-2px);box-shadow:inset 0 0 0 1.5px var(--green7),0 8px 20px rgba(0,0,0,.25)}
-.pb .vtabs{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;margin:16px 0 0;border-top:1px solid rgba(168,187,219,.35)}
+.pb .vtabs{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0;margin:16px 0 0;border-top:1px solid rgba(168,187,219,.35)}
 .pb .vtab{background:transparent;border:0;border-radius:0;padding:12px 18px 6px 0;margin-right:18px;color:#fff;box-shadow:none;border-bottom:4px solid transparent}
 .pb .vtab span{color:var(--blue1);font-size:11.5px;letter-spacing:.14em}.pb .vtab b{color:#fff;font-size:24px}.pb .vtab small{color:var(--blue3);font-size:13px}
 .pb .vtab:hover{border-color:transparent;border-bottom-color:var(--green3)}.pb .vtab:hover b{color:var(--green3)}.pb .vtab.on{border-bottom-color:var(--green);box-shadow:none}.pb .vtab.on span{color:#fff}
@@ -397,8 +406,8 @@ tr.att-red>td:first-child{box-shadow:inset 5px 0 0 #A52A24}tr.att-yellow>td:firs
    (static) stay plain. */
 @media (max-width:760px),(hover:none){
   .pb .vtabs:not(.rp-cards){gap:10px;border-top:0;margin-top:14px}
-  .pb .vtab:not(.static){position:relative;margin:0;padding:12px 30px 12px 14px;border:1.5px solid rgba(168,187,219,.4);border-radius:14px;background:rgba(255,255,255,.06)}
-  .pb .vtab:not(.static)::after{content:'›';position:absolute;right:12px;top:50%;transform:translateY(-50%);font:700 24px/1 var(--display);color:var(--blue3)}
+  .pb .vtab:not(.static){position:relative;margin:0;padding:12px 22px 12px 12px;border:1.5px solid rgba(168,187,219,.4);border-radius:14px;background:rgba(255,255,255,.06)}
+  .pb .vtab:not(.static)::after{content:'›';position:absolute;right:8px;top:50%;transform:translateY(-50%);font:700 22px/1 var(--display);color:var(--blue3)}
   .pb .vtab:not(.static):active{background:rgba(255,255,255,.14)}
   .pb .vtab.on:not(.static){background:#fff;border-color:#fff;box-shadow:inset 0 -5px 0 var(--green),0 8px 20px rgba(0,0,0,.25)}
   .pb .vtab.on:not(.static) span{color:var(--green7)}.pb .vtab.on:not(.static) b{color:var(--ink)}.pb .vtab.on:not(.static) small{color:var(--carbon)}
@@ -1070,9 +1079,9 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.82';
+const APP_VERSION = '3.83';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
-const HUB_BUILD = '2026-12-13';
+const HUB_BUILD = '2026-12-14';
 /* The oldest Code.gs this hub works with. */
 const API_NEEDED = 22;
 const IDLE_MS = 3 * 60 * 60 * 1000;

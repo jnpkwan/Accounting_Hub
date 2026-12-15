@@ -1079,9 +1079,9 @@ const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycbyfK7WnQzZWJ7i8o1nf4rfuizX_l4AcSgEMwXetJzQMgwt-Mq8xWqmAkWd60FNAEzfX/exec'
 };
 const APP_NAME = 'Accounting Hub';
-const APP_VERSION = '3.84';
+const APP_VERSION = '3.85';
 /* Shown in the sidebar so anyone can confirm which build they're running. Change with every release. */
-const HUB_BUILD = '2026-12-14';
+const HUB_BUILD = '2026-12-15';
 /* The oldest Code.gs this hub works with. */
 const API_NEEDED = 22;
 const IDLE_MS = 3 * 60 * 60 * 1000;
@@ -4739,13 +4739,22 @@ function accountsPage() {
   const hidden = D.accounts.filter(a => !a.active).length;
   return pageHead('accounts', `All ${D.accounts.length} accounts, by code${hidden ? `, ${hidden} of them hidden` : ''}. The first digit is the section: 1 assets, 2 liabilities, 3 equity, 4 revenue, 5 cost of sales, 6 selling, 7 general and admin, 8 other income and expenses, 9 income tax.`,
     (canExport() ? btn('download-chart', 'Download chart', 'ghost') : '') + (can('accounts.add') ? btn('new-account', 'Add account') : ''))
+    + `<div class="toolbar"><input id="q" type="search" placeholder="Search code, account or type" value="${esc(S.q)}" aria-label="Search accounts"></div>`
     + `<div id="list">${table([
       { h: 'Code', k: a => a.code ? `<b style="white-space:nowrap">${esc(a.code)}</b>` : '' },
       { h: 'Account', k: a => `${esc(a.name)}${!a.active ? ` ${pill('Hidden')}` : ''}${auto(a.id) ? `<span class="sub">Posted automatically: ${esc(auto(a.id).toLowerCase())}</span>` : ''}` },
       { h: 'Type', k: a => esc(a.type) },
       { h: 'Bank details', k: a => a.type !== 'Bank' ? '' : `${bankCur(a.id) === 'USD' ? 'US dollars' : 'Pesos'}<span class="sub">${esc([bankInfo(a.id).printed, bankInfo(a.id).number].filter(Boolean).join(' · '))}</span>` },
       { h: '', k: a => can('accounts.add') ? rowActs([['edit-account', a.id, 'Edit'], a.type === 'Bank' && ['bank-details', a.id, 'Bank details']]) : '' }
-    ], sortAccounts(D.accounts), 'No accounts.')}</div>`;
+    ], sortAccounts(D.accounts).filter(acctHit), S.q.trim() ? `No account matches “${esc(S.q.trim())}”.` : 'No accounts.')}</div>`;
+}
+/* Chart of Accounts search: every word typed must appear in the code, the name, the type or what it's posted as, so
+   "131 freight" finds 131-050 Goods in Transit - Freight & Handling. A code finds it with or without the dash. */
+function acctHit(a) {
+  const words = S.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const k = Object.keys(D.control).find(x => D.control[x] === a.id), hay = [a.code, String(a.code || '').replace(/-/g, ''), a.name, a.type, k ? CONTROL_LABEL[k] : '', a.active ? '' : 'hidden'].join(' ').toLowerCase();
+  return words.every(w => hay.includes(w));
 }
 /* Download chart: the chart of accounts as an Excel file, ready to print for the accountant: Letter, landscape,
    one page wide, the header row on every page. Built here, with no library: an .xlsx is a zip of XML files. */
@@ -9380,7 +9389,7 @@ const ACT = {
   'rp-retry': () => { REP.err = ''; rpLoad(true); refreshMain(); },
   'new-adv': () => releaseForm(),
   'release-adv': id => releaseForm(id),
-  'vtab': id => { const i = id.indexOf(':'); S[id.slice(0, i)] = id.slice(i + 1); refreshMain(); },
+  'vtab': id => { const i = id.indexOf(':'), k = id.slice(0, i); if (k === 'st' && S.st !== id.slice(i + 1)) S.q = ''; S[k] = id.slice(i + 1); refreshMain(); },
   'av-all': () => { S.avAll = !S.avAll; refreshMain(); },
   'view-liq': id => viewLiq(id),
   'edit-liq': id => { const x = liqOf(id); if (!x || !live(x)) return; if (isLocked(x.date)) { toast(lockedMsg(), true); return; } liqForm(x); },
